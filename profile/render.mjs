@@ -1,6 +1,6 @@
 // Draws every card in light and dark into profile/cards/ and writes README.md.
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import * as simpleIcons from 'simple-icons';
 import subsetFont from 'subset-font';
@@ -473,6 +473,9 @@ function footer(theme) {
 
 // ---------- output ----------
 
+// The name is part of the file name: browsers keep an image for minutes, so a changed button needs a new address.
+const fileName = (prefix, item, i) => `${prefix}-${i + 1}-${(item.label ?? item.name).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+
 async function main() {
   const config = JSON.parse(await readFile(here('config.json'), 'utf8'));
   const data = await readFile(here('data/github.json'), 'utf8').then(JSON.parse, (e) => {
@@ -490,18 +493,19 @@ async function main() {
     languages: [(t) => languages(t, data), `Languages${note}: ${languageSquares(data.languages).map((g) => `${g.name} ${g.squares}%`).join(', ')}`],
     streak: [(t) => streak(t, data), `Last 12 months${note}: ${streakFacts(data).list.map((f) => `${f.value} ${f.label} (${f.dates})`).join(', ')}`],
     projects: [(t) => projectsHeading(t), 'Projects'],
-    ...Object.fromEntries(config.projects.map((p, i) => [`project-${i + 1}`, [(t) => project(t, p), `${p.name}: ${p.description} ${p.language}. ${p.tags.join(', ')}`]])),
-    ...Object.fromEntries(config.links.map((l, i) => [`link-${i + 1}`, [(t) => link(t, l), l.label]])),
+    ...Object.fromEntries(config.projects.map((p, i) => [fileName('project', p, i), [(t) => project(t, p), `${p.name}: ${p.description} ${p.language}. ${p.tags.join(', ')}`]])),
+    ...Object.fromEntries(config.links.map((l, i) => [fileName('link', l, i), [(t) => link(t, l), l.label]])),
     footer: [(t) => footer(t), 'git push origin main: Everything up-to-date'],
   };
 
+  await rm(here('cards/'), { recursive: true, force: true }); // drops cards that left the config
   await mkdir(here('cards/'), { recursive: true });
   await Promise.all(Object.entries(cards).flatMap(([name, [draw, label]]) =>
     Object.keys(THEMES).map(async (t) => writeFile(here(`cards/${name}-${t}.svg`), await draw(t).svg(label)))));
 
   const img = (name, width) => `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg"><img src="profile/cards/${name}-light.svg" width="${width}" alt="${esc(cards[name][1])}"></picture>`;
   const linked = (items, prefix, width) => items.map((item, i) => {
-    const image = img(`${prefix}-${i + 1}`, width);
+    const image = img(fileName(prefix, item, i), width);
     if (item.url) return `<a href="${esc(item.url)}">${image}</a>`;
     console.warn(`"${item.label ?? item.name}" has no url in config.json, so its card is not clickable.`);
     return image;

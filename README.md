@@ -26,25 +26,25 @@
 </p>
 
 <p align="center">
-<a href="https://github.com/tinhvn26/Marketplace"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/project-1-dark.svg"><img src="profile/cards/project-1-light.svg" width="49%" alt="Marketplace: Multi-vendor marketplace with shops, stock across warehouses, and orders split per seller. TypeScript. NestJS, Next.js, Prisma"></picture></a>
-<a href="https://github.com/tinhvn26/MachineLearingCK"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/project-2-dark.svg"><img src="profile/cards/project-2-light.svg" width="49%" alt="MachineLearingCK: Team coursework that tells phishing websites from real ones, comparing four models. Jupyter Notebook. scikit-learn, pandas"></picture></a>
+<a href="https://github.com/tinhvn26/Marketplace"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/project-1-marketplace-dark.svg"><img src="profile/cards/project-1-marketplace-light.svg" width="49%" alt="Marketplace: Multi-vendor marketplace with shops, stock across warehouses, and orders split per seller. TypeScript. NestJS, Next.js, Prisma"></picture></a>
+<a href="https://github.com/tinhvn26/MachineLearingCK"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/project-2-machinelearingck-dark.svg"><img src="profile/cards/project-2-machinelearingck-light.svg" width="49%" alt="MachineLearingCK: Team coursework that tells phishing websites from real ones, comparing four models. Jupyter Notebook. scikit-learn, pandas"></picture></a>
 </p>
 
 <p align="center">
-<a href="https://github.com/tinhvn26/Fake-RealMadrid"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/project-3-dark.svg"><img src="profile/cards/project-3-light.svg" width="49%" alt="Fake-RealMadrid: Desktop app for running a football club: players, coaches, trophies and statistics. C#. WinForms, LINQ to SQL"></picture></a>
-<a href="https://github.com/tinhvn26/demo_pokemon_WF"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/project-4-dark.svg"><img src="profile/cards/project-4-light.svg" width="49%" alt="demo_pokemon_WF: Small Pokémon battle game: pick a Pokémon, choose a stage and fight with its skills. C#. WinForms, Game"></picture></a>
+<a href="https://github.com/tinhvn26/Fake-RealMadrid"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/project-3-fake-realmadrid-dark.svg"><img src="profile/cards/project-3-fake-realmadrid-light.svg" width="49%" alt="Fake-RealMadrid: Desktop app for running a football club: players, coaches, trophies and statistics. C#. WinForms, LINQ to SQL"></picture></a>
+<a href="https://github.com/tinhvn26/demo_pokemon_WF"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/project-4-demo-pokemon-wf-dark.svg"><img src="profile/cards/project-4-demo-pokemon-wf-light.svg" width="49%" alt="demo_pokemon_WF: Small Pokémon battle game: pick a Pokémon, choose a stage and fight with its skills. C#. WinForms, Game"></picture></a>
 </p>
 
 <p align="center">
-<a href="https://www.facebook.com/profile.php?id=61583257719121"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-1-dark.svg"><img src="profile/cards/link-1-light.svg" width="23%" alt="Facebook"></picture></a>
-<a href="https://www.instagram.com/dangnhattinh1/"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-2-dark.svg"><img src="profile/cards/link-2-light.svg" width="23%" alt="Instagram"></picture></a>
-<a href="https://leetcode.com/u/tinhvn/"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-3-dark.svg"><img src="profile/cards/link-3-light.svg" width="23%" alt="LeetCode"></picture></a>
-<a href="mailto:tinhdang6868@gmail.com"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-4-dark.svg"><img src="profile/cards/link-4-light.svg" width="23%" alt="Email"></picture></a>
+<a href="https://www.facebook.com/profile.php?id=61583257719121"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-1-facebook-dark.svg"><img src="profile/cards/link-1-facebook-light.svg" width="23%" alt="Facebook"></picture></a>
+<a href="https://www.instagram.com/dangnhattinh1/"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-2-instagram-dark.svg"><img src="profile/cards/link-2-instagram-light.svg" width="23%" alt="Instagram"></picture></a>
+<a href="https://leetcode.com/u/tinhvn/"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-3-leetcode-dark.svg"><img src="profile/cards/link-3-leetcode-light.svg" width="23%" alt="LeetCode"></picture></a>
+<a href="mailto:tinhdang6868@gmail.com"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-4-email-dark.svg"><img src="profile/cards/link-4-email-light.svg" width="23%" alt="Email"></picture></a>
 </p>
 
 <p align="center">
-<a href="https://codeforces.com/profile/Tinh"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-5-dark.svg"><img src="profile/cards/link-5-light.svg" width="23%" alt="Codeforces"></picture></a>
-<a href="https://atcoder.jp/users/DangTimmyTM"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-6-dark.svg"><img src="profile/cards/link-6-light.svg" width="23%" alt="AtCoder"></picture></a>
+<a href="https://codeforces.com/profile/Tinh"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-5-codeforces-dark.svg"><img src="profile/cards/link-5-codeforces-light.svg" width="23%" alt="Codeforces"></picture></a>
+<a href="https://atcoder.jp/users/DangTimmyTM"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-6-atcoder-dark.svg"><img src="profile/cards/link-6-atcoder-light.svg" width="23%" alt="AtCoder"></picture></a>
 </p>
 
 <p align="center">
