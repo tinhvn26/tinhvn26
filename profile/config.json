@@ -1,0 +1,77 @@
+{
+  "username": "tinhvn26",
+  "name": "TINH",
+  "role": "Full stack developer focused on NestJS backends",
+  "location": "District 11, Ho Chi Minh City, Vietnam",
+  "photo": {
+    "file": "photo.jpg",
+    "crop": { "left": 0, "top": 0, "width": 480, "height": 480 },
+    "background": { "step": 30, "darkest": 45 }
+  },
+  "about": [
+    { "message": "Building Marketplace, a multi-vendor shop with NestJS and Next.js", "date": "now" },
+    { "message": "Shipped a phishing website classifier for a machine learning course", "date": "Dec 2026" },
+    { "message": "Learning NestJS and writing my own notes on it", "date": "Nov 2026" },
+    { "message": "Joined GitHub", "date": "Dec 2024" }
+  ],
+  "stack": [
+    { "name": "TypeScript", "icon": "typescript" },
+    { "name": "JavaScript", "icon": "javascript" },
+    { "name": "Node.js", "icon": "nodedotjs" },
+    { "name": "NestJS", "icon": "nestjs" },
+    { "name": "Next.js", "icon": "nextdotjs" },
+    { "name": "Prisma", "icon": "prisma" },
+    { "name": "SQLite", "icon": "sqlite" },
+    { "name": "MySQL", "icon": "mysql" },
+    { "name": "Python", "icon": "python" },
+    { "name": "scikit-learn", "icon": "scikitlearn" },
+    { "name": "C#", "icon": "csharp" },
+    { "name": "C++", "icon": "cplusplus" },
+    { "name": "Docker", "icon": "docker" },
+    { "name": "PHP", "icon": "php" },
+    { "name": "HTML5", "icon": "html5" },
+    { "name": "CSS", "icon": "css" }
+  ],
+  "projects": [
+    {
+      "name": "Marketplace",
+      "url": "https://github.com/tinhvn26/Marketplace",
+      "description": "Multi-vendor marketplace with shops, stock across warehouses, and orders split per seller.",
+      "language": "TypeScript",
+      "languageColor": "#3178c6",
+      "tags": ["NestJS", "Next.js", "Prisma"]
+    },
+    {
+      "name": "MachineLearingCK",
+      "url": "https://github.com/tinhvn26/MachineLearingCK",
+      "description": "Team coursework that tells phishing websites from real ones, comparing four models.",
+      "language": "Jupyter Notebook",
+      "languageColor": "#DA5B0B",
+      "tags": ["scikit-learn", "pandas"]
+    },
+    {
+      "name": "Fake-RealMadrid",
+      "url": "https://github.com/tinhvn26/Fake-RealMadrid",
+      "description": "Desktop app for running a football club: players, coaches, trophies and statistics.",
+      "language": "C#",
+      "languageColor": "#178600",
+      "tags": ["WinForms", "LINQ to SQL"]
+    },
+    {
+      "name": "demo_pokemon_WF",
+      "url": "https://github.com/tinhvn26/demo_pokemon_WF",
+      "description": "Small Pokémon battle game: pick a Pokémon, choose a stage and fight with its skills.",
+      "language": "C#",
+      "languageColor": "#178600",
+      "tags": ["WinForms", "Game"]
+    }
+  ],
+  "links": [
+    { "label": "Facebook", "icon": "facebook", "url": "https://www.facebook.com/profile.php?id=61583257719121" },
+    { "label": "GitHub", "icon": "github", "url": "https://github.com/tinhvn26" },
+    { "label": "LeetCode", "icon": "leetcode", "url": "https://leetcode.com/u/tinhvn/" },
+    { "label": "Email", "icon": "gmail", "url": "mailto:tinhdang6868@gmail.com" },
+    { "label": "Codeforces", "icon": "codeforces", "url": "https://codeforces.com/profile/Tinh" },
+    { "label": "AtCoder", "icon": "atcoder", "url": "https://atcoder.jp/users/DangTimmyTM" }
+  ]
+}
