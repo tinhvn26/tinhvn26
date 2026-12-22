@@ -37,7 +37,7 @@
 
 <p align="center">
 <a href="https://www.facebook.com/profile.php?id=61583257719121"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-1-dark.svg"><img src="profile/cards/link-1-light.svg" width="23%" alt="Facebook"></picture></a>
-<a href="https://github.com/tinhvn26"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-2-dark.svg"><img src="profile/cards/link-2-light.svg" width="23%" alt="GitHub"></picture></a>
+<a href="https://www.instagram.com/dangnhattinh1/"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-2-dark.svg"><img src="profile/cards/link-2-light.svg" width="23%" alt="Instagram"></picture></a>
 <a href="https://leetcode.com/u/tinhvn/"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-3-dark.svg"><img src="profile/cards/link-3-light.svg" width="23%" alt="LeetCode"></picture></a>
 <a href="mailto:tinhdang6868@gmail.com"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-4-dark.svg"><img src="profile/cards/link-4-light.svg" width="23%" alt="Email"></picture></a>
 </p>
