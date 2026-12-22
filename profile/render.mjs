@@ -31,22 +31,41 @@ const variables = ({ levels, photo, ...rest }) => 'svg{' + [
   ...Object.entries(rest), ...levels.map((v, i) => [`l${i}`, v]), ...ramp(photo, 7).map((v, i) => [`p${i}`, v]),
 ].map(([name, value]) => `--${name}:${value}`).join(';') + '}';
 
-const LOOP = 13; // seconds; squares clear at 88% of it, so every start delay stays under about 3s
+const LOOP = 14; // seconds
 const CSS = `${variables(THEMES.light)}@media (prefers-color-scheme:dark){${variables(THEMES.dark)}}
 .pop,.flip,.drop,.lit{transform-box:fill-box;transform-origin:center}
-.early,.sweep{opacity:0}
+.early,.sweep,.pulse{opacity:0}
 @media (prefers-reduced-motion:no-preference){
-.pop,.flip,.drop,.lit,.fade,.early,.sweep{animation:pop ${LOOP}s ease-out infinite backwards}
-.flip{animation-name:flip}.drop{animation-name:drop}.lit{animation-name:lit}
-.fade{animation-name:fade}.early{animation-name:early}.sweep{animation-name:sweep}
-@keyframes pop{0%{opacity:0;transform:scale(0)}2.5%{opacity:1;transform:scale(1.15)}4%,88%{opacity:1;transform:none}91%,100%{opacity:0;transform:scale(0)}}
-@keyframes flip{0%{opacity:0;transform:scaleX(0)}4%,88%{opacity:1;transform:none}91%,100%{opacity:0;transform:scaleX(0)}}
-@keyframes drop{0%{opacity:0;transform:translateY(-70px)}3%{opacity:1;transform:none}4%{transform:translateY(-4px)}5%,88%{opacity:1;transform:none}91%,100%{opacity:0;transform:none}}
-@keyframes lit{0%{opacity:0;transform:scale(1)}1.5%{opacity:1;transform:scale(1.7)}4%,88%{opacity:1;transform:none}91%,100%{opacity:0;transform:none}}
-@keyframes fade{0%{opacity:0}4%,88%{opacity:1}91%,100%{opacity:0}}
-@keyframes early{0%{opacity:0}2.5%,13%{opacity:1}17%,100%{opacity:0}}
-@keyframes sweep{0%,24%{opacity:0;transform:translateX(0)}26%{opacity:1}40%{opacity:1}42%,100%{opacity:0;transform:translateX(1100px)}}
+.pop,.flip,.drop,.lit,.fade,.early,.sweep,.pulse{animation:${LOOP}s ease-in-out infinite}
 }`;
+
+// How things appear: [percent of the loop after their start, style]. They leave with the same move played backwards,
+// last in, first out, from 76% to 96% of the loop. Starts are part of the keyframes, not an animation-delay: with
+// delays the first squares would come back before the last ones have left.
+const MOVES = {
+  pop: [[0, 'opacity:0;transform:scale(0)'], [2.5, 'opacity:1;transform:scale(1.15)'], [4, 'opacity:1;transform:none']],
+  flip: [[0, 'opacity:0;transform:scaleX(0)'], [4, 'opacity:1;transform:none']],
+  drop: [[0, 'opacity:0;transform:translateY(-70px)'], [3, 'opacity:1;transform:none'], [4, 'opacity:1;transform:translateY(-4px)'], [5, 'opacity:1;transform:none']],
+  lit: [[0, 'opacity:0;transform:scale(0)'], [1.5, 'opacity:1;transform:scale(1.7)'], [4, 'opacity:1;transform:none']],
+  fade: [[0, 'opacity:0'], [4, 'opacity:1']],
+  early: [[0, 'opacity:0'], [2.5, 'opacity:1'], [13, 'opacity:1'], [17, 'opacity:0']],
+  pulse: [[0, 'opacity:0'], [0.5, 'opacity:1'], [2, 'opacity:0']],
+  sweep: [[24, 'opacity:0;transform:none'], [26, 'opacity:1'], [40, 'opacity:1'], [42, 'opacity:0;transform:translateX(1100px)']],
+};
+const leavesByItself = (kind) => MOVES[kind].at(-1)[1].startsWith('opacity:0'); // "early", "pulse" and "sweep"
+function keyframes(kind, step, lastStep) {
+  const frames = MOVES[kind].map(([percent, style]) => [[percent + (step * 2) / LOOP], style]);
+  const [first, end] = [frames[0], frames.at(-1)];
+  first[0].unshift(0);
+  if (leavesByItself(kind)) end[0].push(100);
+  else {
+    const leave = 76 + 14 * (1 - step / (lastStep || 1));
+    end[0].push(leave);
+    first[0].push(leave + 6, 100);
+  }
+  const css = frames.map(([percents, style]) => `${percents.map((p) => `${r(p)}%`).join()}{${style}}`).join('');
+  return `@keyframes ${kind}${step}{${css}}.${kind}.d${step}{animation-name:${kind}${step}}`;
+}
 
 // ---------- numbers ----------
 
@@ -207,7 +226,7 @@ async function font(weight, chars) {
 
 class Card {
   body = '';
-  delays = new Set();
+  moves = new Set();
   chars = { 400: '', 700: '' };
 
   constructor(w, h) {
@@ -216,12 +235,12 @@ class Card {
 
   anim(kind, delay = 0) {
     const step = Math.round(delay * 50); // 20ms steps keep the stylesheet small
-    this.delays.add(step);
+    this.moves.add(`${kind} ${step}`);
     return `class="${kind} d${step}"`;
   }
 
-  square(x, y, size, fill, kind, delay, extra = '') {
-    this.body += `<rect ${kind ? this.anim(kind, delay) : ''} x="${r(x)}" y="${r(y)}" width="${r(size)}" height="${r(size)}" rx="${r(size * 0.2)}" fill="${fill}"${extra}/>`;
+  square(x, y, size, fill, kind = 'pop', delay = Math.round((x / this.w) * 6) / 10, extra = '') {
+    this.body += `<rect ${this.anim(kind, delay)} x="${r(x)}" y="${r(y)}" width="${r(size)}" height="${r(size)}" rx="${r(size * 0.2)}" fill="${fill}"${extra}/>`;
   }
 
   text(x, y, s, { size = 18, fill = this.ink, bold = false, anchor, delay = 0 } = {}) {
@@ -232,7 +251,7 @@ class Card {
   heading(s, data) {
     this.text(32, 48, s, { size: 22, bold: true });
     if (data?.sample) {
-      this.body += `<rect x="${this.w - 164}" y="26" width="132" height="30" rx="6" fill="none" stroke="${this.muted}"/>`;
+      this.body += `<rect ${this.anim('fade')} x="${this.w - 164}" y="26" width="132" height="30" rx="6" fill="none" stroke="${this.muted}"/>`;
       this.text(this.w - 98, 46, 'Sample data', { size: 15, fill: this.muted, anchor: 'middle' });
     }
   }
@@ -247,9 +266,10 @@ class Card {
 
   async svg(label) {
     const fonts = await Promise.all([400, 700].filter((w) => this.chars[w]).map((w) => font(w, this.chars[w])));
-    const delays = [...this.delays].sort((a, b) => a - b).map((d) => `.d${d}{animation-delay:${r(d / 50)}s}`).join('');
+    const moves = [...this.moves].map((m) => m.split(' ')).sort(([a, i], [b, j]) => a.localeCompare(b) || i - j);
+    const lastStep = Math.max(...moves.filter(([kind]) => !leavesByItself(kind)).map(([, step]) => step));
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.w} ${this.h}" width="${this.w}" height="${this.h}" role="img" aria-label="${esc(label)}">`
-      + `<style>${fonts.join('')}text{font-family:JB,ui-monospace,monospace}${CSS}\n@media (prefers-reduced-motion:no-preference){${delays}}</style>`
+      + `<style>${fonts.join('')}text{font-family:JB,ui-monospace,monospace}${CSS}\n@media (prefers-reduced-motion:no-preference){${moves.map((m) => keyframes(...m, lastStep)).join('')}}</style>`
       + `<rect x="1" y="1" width="${this.w - 2}" height="${this.h - 2}" rx="14" fill="${this.card}" stroke="${this.border}" stroke-width="2"/>${this.body}</svg>\n`;
   }
 }
@@ -296,11 +316,28 @@ function header(config, cells) {
   }
   lit.forEach((args) => c.square(...args));
   c.body += `<clipPath id="name">${clip}</clipPath><linearGradient id="light"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`
-    + `<g clip-path="url(#name)"><rect class="sweep" x="${left - 220}" y="30" width="220" height="270" fill="url(#light)"/></g>`;
+    + `<g clip-path="url(#name)"><rect ${c.anim('sweep')} x="${left - 220}" y="30" width="220" height="270" fill="url(#light)"/></g>`;
 
   c.text(left, 346, fit(config.role, 24, 808), { size: 24, bold: true, delay: 1.6 });
   c.square(left, 366, 14, c.levels[3], 'pop', 1.8);
   c.text(left + 26, 380, fit(config.location, 20, 780), { size: 20, fill: c.muted, delay: 1.8 });
+  return c;
+}
+
+function intro(config) {
+  const c = new Card(1280, 146);
+  c.text(32, 48, '$ whoami', { size: 20, bold: true });
+  let typed = 0; // word by word, like someone typing
+  let x = 32;
+  const lines = wrap(config.intro, 20, 1216, 2);
+  lines.forEach((line, i) => {
+    x = 32;
+    for (const word of line.split(' ')) {
+      c.text(x, 86 + i * 32, word, { size: 20, delay: 0.3 + typed++ * 0.08 });
+      x += textWidth(word + ' ', 20);
+    }
+  });
+  c.square(x, 70 + (lines.length - 1) * 32, 18, c.levels[3], 'lit', 0.3 + typed * 0.08);
   return c;
 }
 
@@ -339,6 +376,165 @@ function stack({ stack: tools }) {
     c.icon(icon, x + 45, y + 28, 48);
     c.text(x + 69, y + 112, fit(name, 16, 130), { size: 16, anchor: 'middle' });
     c.body += '</g>';
+  });
+  return c;
+}
+
+// A dotted line of small squares along right-angled points, ending in an arrowhead unless it is a plain line.
+function arrow(c, points, delay, { fill = c.levels[3], pitch = 9, head = true } = {}) {
+  const dots = [];
+  let shaft;
+  points.slice(1).forEach(([toX, toY], i) => {
+    const [x, y] = points[i];
+    const length = Math.abs(toX - x) + Math.abs(toY - y);
+    const [dx, dy] = [Math.sign(toX - x), Math.sign(toY - y)];
+    const last = head && i === points.length - 2;
+    for (let d = 0; d < length - (last ? 12 : 0); d += pitch) dots.push([x + dx * d, y + dy * d]);
+    shaft = dots.length;
+    if (last) for (const [back, side] of [[14, -14], [14, 14], [7, -7], [7, 7], [7, 0], [0, 0]]) dots.push([toX - dx * back + dy * side, toY - dy * back + dx * side]);
+  });
+  const step = Math.min(0.02, 0.8 / dots.length); // long lines draw as fast as short ones
+  dots.forEach(([x, y], i) => c.square(x - 3, y - 3, 6, fill, 'pop', delay + i * step));
+  return dots.slice(0, shaft);
+}
+
+// Where the labelled calls leave and enter: [x out, lane, x in].
+const ROUTES = {
+  'Orders>Inventory': [170, 408, 276],
+  'Orders>Catalog': [98, 446, 510],
+  'Inventory>Catalog': [386, 408, 460],
+  'Catalog>Media': [600, 408, 690],
+  'Shops>Identity': [990, 408, 1110],
+};
+const SHARED = { Orders: 62, Inventory: 331, Catalog: 552, Media: 743, Shops: 900, Identity: 1190 }; // calls without a label share one line
+
+function architecture(c, { clients, api, modules, shared, database, workers }) {
+  const names = Object.keys(modules);
+  const paths = {};
+  const bar = (x, y, w, name, about, delay) => {
+    c.body += `<g ${c.anim('pop', delay)}><rect x="${x}" y="${y}" width="${w}" height="44" rx="10" fill="${c.levels[1]}"/>`;
+    c.text(x + 16, y + 28, name, { bold: true });
+    c.text(x + w - 16, y + 28, about, { size: 15, anchor: 'end' });
+    c.body += '</g>';
+  };
+
+  c.text(32, 100, 'Next.js', { fill: c.muted, delay: 0.1 });
+  clients.forEach((name, i) => {
+    const x = 640 + (i - (clients.length - 1) / 2) * 280;
+    c.body += `<g ${c.anim('pop', 0.1 + i * 0.1)}><rect x="${x - 100}" y="74" width="200" height="40" rx="10" fill="${c.levels[0]}"/>`;
+    c.text(x, 100, name, { bold: true, anchor: 'middle' });
+    c.body += '</g>';
+    paths[name] = arrow(c, [[x, 122], [x, 148]], 0.3 + i * 0.1);
+  });
+  bar(32, 156, 1216, 'NestJS API', api, 0.5);
+
+  names.forEach((name, i) => {
+    const x = 32 + i * 206;
+    const { about, calls } = modules[name];
+    const delay = 0.8 + i * 0.1;
+    paths[name] = arrow(c, [[x + 93, 208], [x + 93, 234]], delay - 0.1);
+    c.body += `<g ${c.anim('pop', delay)}><rect x="${x}" y="242" width="186" height="126" rx="10" fill="${c.levels[0]}"/>`
+      + `<path d="M${x} 280v-28a10 10 0 0 1 10-10h166a10 10 0 0 1 10 10v28z" fill="${c.levels[2]}"/>`;
+    c.text(x + 93, 268, name, { bold: true, anchor: 'middle' });
+    wrap(about, 15, 160, 2).forEach((line, n) => c.text(x + 93, 304 + n * 21, line, { size: 15, anchor: 'middle' }));
+    c.square(x + 48, 343, 11, c.levels[3]);
+    c.text(x + 66, 354, 'own tables', { size: 14, fill: c.muted });
+    c.body += '</g>';
+    for (const [called, label] of Object.entries(calls)) {
+      if (!label) continue;
+      const route = ROUTES[`${name}>${called}`];
+      if (!route) throw new Error(`Add a route for ${name} calling ${called} to ROUTES.`);
+      const [out, lane, into] = route;
+      paths[`${name}>${called}`] = arrow(c, [[out, 376], [out, lane], [into, lane], [into, 376]], 1.4 + i * 0.1);
+      c.text((name === 'Orders' && called === 'Catalog' ? 214 : (out + into) / 2), lane + 21, label, { size: 15, anchor: 'middle', delay: 1.6 + i * 0.1 }); // left of the line that crosses here
+    }
+  });
+
+  const line = { fill: c.muted, pitch: 15 };
+  const callers = names.filter((name) => Object.values(modules[name].calls).includes(''));
+  const called = [...new Set(callers.flatMap((name) => Object.keys(modules[name].calls).filter((n) => !modules[name].calls[n])))];
+  callers.forEach((name, i) => arrow(c, [[SHARED[name], 376], [SHARED[name], 490]], 1.6 + i * 0.05, { ...line, head: false }));
+  const ends = called.map((name) => SHARED[name]);
+  arrow(c, [[SHARED[callers[0]], 490], [Math.max(...ends), 490]], 1.7, { ...line, head: false });
+  ends.forEach((x) => arrow(c, [[x, 490], [x, 376]], 2.1, line));
+  c.text(620, 513, shared, { size: 15, fill: c.muted, anchor: 'middle', delay: 2.1 });
+
+  bar(32, 536, 640, 'SQLite', database, 2.2);
+  bar(692, 536, 556, 'Workers', workers, 2.3);
+
+  // One order travels through: the page, the API, then the calls Orders really makes, in that order.
+  let time = 4;
+  for (const step of [clients[0], 'Orders', 'Orders>Catalog', 'Orders>Inventory', 'Inventory>Catalog']) {
+    for (const [x, y] of paths[step]) c.square(x - 6, y - 6, 12, c.levels[4], 'pulse', (time += 0.025));
+    time += 0.35;
+  }
+}
+
+function featured(card) {
+  const { name, summary, race, tests } = card;
+  const c = new Card(1280, 736);
+  c.heading(name);
+  c.text(1248, 48, summary, { fill: c.muted, anchor: 'end' });
+  architecture(c, card);
+
+  c.text(32, 640, `${race.requests} requests at once, ${race.stock} items left`, { bold: true, delay: 0.5 });
+  const pitch = 388 / race.requests;
+  for (let i = 0; i < race.requests; i++) {
+    c.square(32 + i * pitch, 654, pitch - 5, c.levels[0]);
+    c.square(32 + i * pitch, 654, pitch - 5, c.levels[i < race.stock ? 3 : 2], i < race.stock ? 'pop' : 'early', 0.7 + i * 0.05); // refused ones light up, then go out
+  }
+  c.text(32, 706, `${race.stock} succeed`, { size: 16, delay: 2.6 });
+  c.text(415, 706, `${race.requests - race.stock} refused, out of stock`, { size: 16, fill: c.muted, anchor: 'end', delay: 2.6 });
+
+  const total = String(tests.unit + tests.endToEnd);
+  c.text(470, 676, total, { size: 44, bold: true, delay: 1 });
+  c.text(470 + textWidth(total, 44) + 16, 676, 'backend tests', { bold: true, delay: 1 });
+  c.text(470, 706, `${tests.unit} unit and integration, ${tests.endToEnd} end-to-end`, { size: 16, fill: c.muted, delay: 1.2 });
+
+  c.text(896, 676, 'The architecture is tested too', { bold: true, delay: 1.5 });
+  c.text(896, 706, 'Bypassing a contract fails a test.', { size: 16, fill: c.muted, delay: 1.7 });
+  return c;
+}
+
+// Small stories on an 8 by 5 grid: [column, row, level, animation, step]. "early" squares light up and go out again.
+const path = (row, animation, start) => [0, 1, 2, 3, 4].map((x) => [x, row, x < 2 ? 1 : 2, animation, start + x]);
+const block = (left) => Array.from({ length: 15 }, (_, i) => [left + (i % 3), Math.floor(i / 3), i % 3 === 1 && i > 2 && i < 12 ? 1 : 2, 'pop', i % 3 + Math.floor(i / 3)]);
+const SCENES = {
+  // Two buyers, one item: the first gets it, the second is turned away.
+  race: [...path(1, 'pop', 0), [4, 2, 2, 'pop', 5], [5, 2, 3, 'pop', 6], [6, 2, 3, 'pop', 7], [7, 2, 4, 'lit', 8], ...path(3, 'early', 1), [0, 3, 1, 'pop', 1]],
+  // The same request twice: both arrive at one order.
+  repeat: [...path(1, 'pop', 0), [4, 2, 2, 'pop', 5], [5, 2, 3, 'pop', 6], [6, 2, 3, 'pop', 7], [7, 2, 4, 'lit', 8], ...path(3, 'pop', 6), [7, 2, 4, 'lit', 13]],
+  // Two modules: the contract is the only bridge, a shortcut does not last.
+  border: [...block(0), ...block(5), [3, 2, 4, 'lit', 7], [4, 2, 4, 'lit', 8], [3, 4, 3, 'early', 9], [4, 4, 3, 'early', 10]],
+};
+
+function decisions({ decisions: list, missing }) {
+  const c = new Card(1280, 154 + list.length * 214);
+  c.heading('Design decisions');
+  c.text(1248, 48, 'what each choice solves, and what it costs', { fill: c.muted, anchor: 'end' });
+  list.forEach((d, i) => {
+    const top = 84 + i * 214;
+    const start = 0.2 + i * 0.5;
+    for (let n = 0; n < 40; n++) c.square(32 + (n % 8) * 34, top + Math.floor(n / 8) * 34, 29, c.levels[0]);
+    for (const [x, y, level, animation, step] of SCENES[d.scene]) c.square(32 + x * 34, top + y * 34, 29, c.levels[level], animation, start + step * 0.1);
+    c.text(344, top + 18, d.title, { size: 20, bold: true, delay: start });
+    let y = top + 50;
+    for (const [label, text] of [['Problem', d.problem], ['Decision', d.decision], ['Cost', d.cost]]) {
+      c.text(344, y, label, { fill: c.muted, delay: start + 0.2 });
+      for (const line of wrap(text, 18, 796, 2)) {
+        c.text(452, y, line, { delay: start + 0.2 });
+        y += 26;
+      }
+      y += 4;
+    }
+  });
+  const bottom = c.h - 30;
+  c.text(32, bottom, 'Still missing', { bold: true, delay: 1.8 });
+  let x = 204;
+  missing.forEach((name, i) => {
+    c.square(x, bottom - 17, 20, c.levels[0], 'pop', 1.9 + i * 0.15, ` stroke="${c.muted}" stroke-dasharray="4 3"`);
+    c.text(x + 30, bottom, name, { fill: c.muted, delay: 1.9 + i * 0.15 });
+    x += 30 + textWidth(name, 18) + 32;
   });
   return c;
 }
@@ -497,8 +693,14 @@ async function main() {
   const note = data.sample ? ' (sample data)' : '';
   const cards = {
     header: [header(config, cells), `${config.name}, ${config.role}, ${config.location}`],
+    intro: [intro(config), config.intro],
     about: [about(config), `About me: ${config.about.map((a) => `${a.message} (${a.date})`).join('; ')}`],
     stack: [stack(config), `Stack: ${config.stack.map((s) => s.name).join(', ')}`],
+    featured: [featured(config.featured), `${config.featured.name}: ${config.featured.summary}. `
+      + `${Object.entries(config.featured.modules).map(([name, { about, calls }]) => `${name} (${about}) calls ${Object.keys(calls).join(', ') || 'no other module'}`).join('; ')}. SQLite: ${config.featured.database}. Workers ${config.featured.workers}. `
+      + `${config.featured.race.requests} requests at once for ${config.featured.race.stock} items: ${config.featured.race.stock} succeed. `
+      + `${config.featured.tests.unit + config.featured.tests.endToEnd} backend tests.`],
+    decisions: [decisions(config.featured), `Design decisions. ${config.featured.decisions.map((d) => `${d.title}. Problem: ${d.problem} Decision: ${d.decision} Cost: ${d.cost}`).join(' ')} Still missing: ${config.featured.missing.join(', ')}.`],
     stats: [stats(data), `GitHub stats${note}: ${statList(data).map(([l, n]) => `${n} ${l}`).join(', ')}`],
     languages: [languages(data), `Languages${note}: ${languageSquares(data.languages).map((g) => `${g.name} ${g.squares}%`).join(', ')}`],
     streak: [streak(data), `Last 12 months${note}: ${streakFacts(data).list.map((f) => `${f.value} ${f.label} (${f.dates})`).join(', ')}`],
@@ -524,7 +726,9 @@ async function main() {
   const rows = (items, size) => items.flatMap((_, i) => (i % size ? [] : [row(...items.slice(i, i + size))]));
   await writeFile(here('../README.md'), [
     '<!-- Generated by profile/render.mjs. Edit profile/config.json instead. -->',
-    ...['header', 'about', 'stack'].map((name) => row(img(name, '100%'))),
+    ...['header', 'intro', 'about', 'stack'].map((name) => row(img(name, '100%'))),
+    row(`<a href="${esc(config.featured.url)}">${img('featured', '100%')}</a>`),
+    row(img('decisions', '100%')),
     row(img('stats', '49%'), img('languages', '49%')),
     row(img('streak', '100%')),
     row(img('projects', '100%')),

@@ -5,6 +5,10 @@
 </p>
 
 <p align="center">
+<picture><img src="profile/cards/intro.svg" width="100%" alt="I build back-end systems with NestJS and TypeScript. Right now I am building Marketplace, a multi-vendor shop, and learning how to keep orders and stock correct."></picture>
+</p>
+
+<p align="center">
 <picture><img src="profile/cards/about.svg" width="100%" alt="About me: Building Marketplace, a multi-vendor shop with NestJS and Next.js (now); Shipped a phishing website classifier for a machine learning course (Dec 2026); Learning NestJS and writing my own notes on it (Nov 2026); Joined GitHub (Dec 2024)"></picture>
 </p>
 
@@ -13,12 +17,20 @@
 </p>
 
 <p align="center">
-<picture><img src="profile/cards/stats.svg" width="49%" alt="GitHub stats: 288 commits, 13 PRs, 1 issues, 2 stars, 12 repos"></picture>
-<picture><img src="profile/cards/languages.svg" width="49%" alt="Languages: TypeScript 53%, CSS 9%, SCSS 8%, Less 8%, JavaScript 8%, HTML 5%, Other 9%"></picture>
+<a href="https://github.com/tinhvn26/Marketplace"><picture><img src="profile/cards/featured.svg" width="100%" alt="Marketplace: one NestJS app, six modules, Next.js storefront. Orders (checkout and order status) calls Inventory, Catalog, Shops, Identity; Inventory (stock in each warehouse) calls Catalog, Shops, Identity; Catalog (products, prices, approval) calls Media, Shops, Identity; Media (product images and thumbnails) calls Shops, Identity; Shops (sellers and their shops) calls Identity; Identity (accounts, sign-in, roles) calls no other module. SQLite: one database, each table belongs to one module. Workers send queued emails, free expired holds. 12 requests at once for 5 items: 5 succeed. 976 backend tests."></picture></a>
 </p>
 
 <p align="center">
-<picture><img src="profile/cards/streak.svg" width="100%" alt="Last 12 months: 292 contributions (Dec 21, 2025 – Dec 22, 2026), 1 day current streak (Dec 22), 17 days longest streak (May 5 – May 21)"></picture>
+<picture><img src="profile/cards/decisions.svg" width="100%" alt="Design decisions. Hold the stock before saving the order. Problem: Two buyers can order the last item at the same moment. Decision: Checkout holds the items first. A version check and a database constraint stop anyone from reserving more than there is. Cost: Stock writes wait for SQLite's single writer. If checkout crashes halfway, the items stay off sale until the hold expires. Make checkout safe to send twice. Problem: A double click or a network retry can create the same order twice. Decision: Each checkout carries a key. The same key and content return the first result. The same key with new content is refused. Cost: If confirming the stock fails, the client must retry with a new key. Keep one app, but give modules hard borders. Problem: Modules that share one codebase slowly grow into each other. Decision: A module may use another only through its contracts. A test reads every import and fails when code goes around them. Cost: More files: interfaces, contracts, and code that maps database rows to domain objects. Still missing: server-side cart, online payment, notifications, CI pipeline."></picture>
+</p>
+
+<p align="center">
+<picture><img src="profile/cards/stats.svg" width="49%" alt="GitHub stats: 287 commits, 13 PRs, 1 issues, 2 stars, 12 repos"></picture>
+<picture><img src="profile/cards/languages.svg" width="49%" alt="Languages: TypeScript 54%, CSS 10%, SCSS 8%, Less 8%, JavaScript 7%, HTML 4%, Other 9%"></picture>
+</p>
+
+<p align="center">
+<picture><img src="profile/cards/streak.svg" width="100%" alt="Last 12 months: 291 contributions (Dec 21, 2025 – Dec 22, 2026), 1 day current streak (Dec 22), 17 days longest streak (May 5 – May 21)"></picture>
 </p>
 
 <p align="center">

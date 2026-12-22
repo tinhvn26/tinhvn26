@@ -14,6 +14,7 @@
     { "message": "Learning NestJS and writing my own notes on it", "date": "Nov 2026" },
     { "message": "Joined GitHub", "date": "Dec 2024" }
   ],
+  "intro": "I build back-end systems with NestJS and TypeScript. Right now I am building Marketplace, a multi-vendor shop, and learning how to keep orders and stock correct.",
   "stack": [
     { "name": "TypeScript", "icon": "typescript" },
     { "name": "JavaScript", "icon": "javascript" },
@@ -32,6 +33,50 @@
     { "name": "HTML5", "icon": "html5" },
     { "name": "CSS", "icon": "css" }
   ],
+  "featured": {
+    "name": "Marketplace",
+    "url": "https://github.com/tinhvn26/Marketplace",
+    "summary": "one NestJS app, six modules, Next.js storefront",
+    "clients": ["Buyer pages", "Seller pages", "Admin pages"],
+    "api": "checks the session, the role and the input",
+    "modules": {
+      "Orders": { "about": "checkout and order status", "calls": { "Inventory": "hold items", "Catalog": "get the price", "Shops": "", "Identity": "" } },
+      "Inventory": { "about": "stock in each warehouse", "calls": { "Catalog": "check the item", "Shops": "", "Identity": "" } },
+      "Catalog": { "about": "products, prices, approval", "calls": { "Media": "use images", "Shops": "", "Identity": "" } },
+      "Media": { "about": "product images and thumbnails", "calls": { "Shops": "", "Identity": "" } },
+      "Shops": { "about": "sellers and their shops", "calls": { "Identity": "check the owner" } },
+      "Identity": { "about": "accounts, sign-in, roles", "calls": {} }
+    },
+    "shared": "everyone checks the shop and the account",
+    "database": "one database, each table belongs to one module",
+    "workers": "send queued emails, free expired holds",
+    "race": { "requests": 12, "stock": 5 },
+    "tests": { "unit": 816, "endToEnd": 160 },
+    "decisions": [
+      {
+        "title": "Hold the stock before saving the order",
+        "scene": "race",
+        "problem": "Two buyers can order the last item at the same moment.",
+        "decision": "Checkout holds the items first. A version check and a database constraint stop anyone from reserving more than there is.",
+        "cost": "Stock writes wait for SQLite's single writer. If checkout crashes halfway, the items stay off sale until the hold expires."
+      },
+      {
+        "title": "Make checkout safe to send twice",
+        "scene": "repeat",
+        "problem": "A double click or a network retry can create the same order twice.",
+        "decision": "Each checkout carries a key. The same key and content return the first result. The same key with new content is refused.",
+        "cost": "If confirming the stock fails, the client must retry with a new key."
+      },
+      {
+        "title": "Keep one app, but give modules hard borders",
+        "scene": "border",
+        "problem": "Modules that share one codebase slowly grow into each other.",
+        "decision": "A module may use another only through its contracts. A test reads every import and fails when code goes around them.",
+        "cost": "More files: interfaces, contracts, and code that maps database rows to domain objects."
+      }
+    ],
+    "missing": ["server-side cart", "online payment", "notifications", "CI pipeline"]
+  },
   "projects": [
     {
       "name": "Marketplace",
