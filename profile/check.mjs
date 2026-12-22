@@ -25,6 +25,8 @@ await Promise.all(files.map(async (file) => {
   assert.doesNotMatch(svg.replace('xmlns="http://www.w3.org/2000/svg"', ''), /https?:|url\((?!#|data:)/, `${file} loads something from outside`);
   assert.match(svg, /font\/woff2;base64/, file);
   assert.match(svg, /prefers-reduced-motion/, file);
+  assert.match(svg, /prefers-color-scheme:dark/, file);
+  for (const [, name] of svg.matchAll(/var\((--\w+)\)/g)) assert.equal(svg.split(`${name}:#`).length, 3, `${file} needs ${name} in light and dark`);
   const loop = Number(/animation:pop (\d+)s/.exec(svg)[1]);
   const slowest = Math.max(...[...svg.matchAll(/animation-delay:([\d.]+)s/g)].map((m) => Number(m[1])));
   assert.ok(loop >= 10 && loop <= 14, `${file} loop is ${loop}s`);

@@ -1,4 +1,4 @@
-// Draws every card in light and dark into profile/cards/ and writes README.md.
+// Draws every card into profile/cards/ and writes README.md.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
@@ -9,19 +9,30 @@ const here = (path) => new URL(path, import.meta.url);
 
 const THEMES = {
   light: {
-    card: '#FBF3EC', border: '#EAD3CC', ink: '#1E0B0C', muted: '#7A5E5A',
-    levels: ['#F1E2DD', '#F7C6BF', '#F08A80', '#E1141A', '#9A0B10'],
-    photo: ['#9A0B10', '#E1141A', '#F08A80', '#F7C6BF'], // dark parts of the photo to light parts
+    card: '#FFF5EE', border: '#F3D5C5', ink: '#24100A', muted: '#80604F',
+    levels: ['#F5E4DA', '#FFCBB0', '#FF9466', '#F4511E', '#C22A08'],
+    photo: ['#C22A08', '#F4511E', '#FF9466', '#FFCBB0'], // dark parts of the photo to light parts
   },
   dark: {
-    card: '#140A0B', border: '#2E1A1C', ink: '#FBF3EC', muted: '#A98F8B',
-    levels: ['#24100F', '#5A0D12', '#9A1218', '#E1141A', '#FF5A5E'],
-    photo: ['#3D0E12', '#9A1218', '#E1141A', '#FF5A5E', '#FFB3AE'],
+    card: '#150B07', border: '#331E15', ink: '#FFF5EE', muted: '#AE9285',
+    levels: ['#26140D', '#6A1A0C', '#B82E0E', '#F4511E', '#FF8A5C'],
+    photo: ['#47120A', '#B82E0E', '#F4511E', '#FF8A5C', '#FFD0B8'],
   },
 };
 
+// Each SVG holds both palettes as CSS variables. A browser gives an SVG image the colour scheme of the page
+// around it, so cards follow GitHub's own light/dark setting, also when it differs from the device.
+const PALETTE = {
+  ...Object.fromEntries(['card', 'border', 'ink', 'muted'].map((name) => [name, `var(--${name})`])),
+  levels: [0, 1, 2, 3, 4].map((i) => `var(--l${i})`),
+  photo: [0, 1, 2, 3, 4, 5, 6].map((i) => `var(--p${i})`),
+};
+const variables = ({ levels, photo, ...rest }) => 'svg{' + [
+  ...Object.entries(rest), ...levels.map((v, i) => [`l${i}`, v]), ...ramp(photo, 7).map((v, i) => [`p${i}`, v]),
+].map(([name, value]) => `--${name}:${value}`).join(';') + '}';
+
 const LOOP = 13; // seconds; squares clear at 88% of it, so every start delay stays under about 3s
-const CSS = `
+const CSS = `${variables(THEMES.light)}@media (prefers-color-scheme:dark){${variables(THEMES.dark)}}
 .pop,.flip,.drop,.lit{transform-box:fill-box;transform-origin:center}
 .early,.sweep{opacity:0}
 @media (prefers-reduced-motion:no-preference){
@@ -199,8 +210,8 @@ class Card {
   delays = new Set();
   chars = { 400: '', 700: '' };
 
-  constructor(theme, w, h) {
-    Object.assign(this, { theme, w, h, ...THEMES[theme] });
+  constructor(w, h) {
+    Object.assign(this, { w, h, ...PALETTE });
   }
 
   anim(kind, delay = 0) {
@@ -254,13 +265,12 @@ const LINE_ICONS = {
 
 // ---------- cards ----------
 
-function header(theme, config, cells) {
-  const c = new Card(theme, 1280, 420);
-  const shades = ramp(c.photo, 7);
+function header(config, cells) {
+  const c = new Card(1280, 420);
   cells.forEach((shade, i) => {
     const x = i % N;
     const y = Math.floor(i / N);
-    c.square(36 + x * 9, 30 + y * 9, 7.6, shade === null ? c.levels[0] : shades[shade], 'pop', (x + y) * 0.022);
+    c.square(36 + x * 9, 30 + y * 9, 7.6, shade === null ? c.levels[0] : c.photo[shade], 'pop', (x + y) * 0.022);
   });
 
   const { on, cols: nameCols } = pixelName(config.name);
@@ -294,10 +304,10 @@ function header(theme, config, cells) {
   return c;
 }
 
-function about(theme, { about: commits }) {
+function about({ about: commits }) {
   const top = 100;
   const pitch = 56;
-  const c = new Card(theme, 1280, top + (commits.length - 1) * pitch + 44);
+  const c = new Card(1280, top + (commits.length - 1) * pitch + 44);
   const when = (y) => 0.3 + ((y - top) / pitch) * 0.45;
   c.heading('$ git log --graph');
   for (let y = top + 16; y < top + (commits.length - 1) * pitch - 8; y += 10)
@@ -318,9 +328,9 @@ function about(theme, { about: commits }) {
   return c;
 }
 
-function stack(theme, { stack: tools }) {
+function stack({ stack: tools }) {
   const rows = Math.ceil(tools.length / 8);
-  const c = new Card(theme, 1280, 76 + rows * 154 + 16);
+  const c = new Card(1280, 76 + rows * 154 + 16);
   c.heading('Stack');
   tools.forEach(({ name, icon }, i) => {
     const x = 32 + (i % 8) * 154;
@@ -335,8 +345,8 @@ function stack(theme, { stack: tools }) {
 
 const statList = (d) => [['commits', d.commits], ['PRs', d.pullRequests], ['issues', d.issues], ['stars', d.stars], ['repos', d.repos]];
 
-function stats(theme, data) {
-  const c = new Card(theme, 630, 400);
+function stats(data) {
+  const c = new Card(630, 400);
   c.heading('Stats', data);
   c.text(114, 48, 'log scale', { size: 15, fill: c.muted });
   const list = statList(data);
@@ -352,8 +362,8 @@ function stats(theme, data) {
   return c;
 }
 
-function languages(theme, data) {
-  const c = new Card(theme, 630, 400);
+function languages(data) {
+  const c = new Card(630, 400);
   c.heading('Languages', data);
   const groups = languageSquares(data.languages);
   const squares = groups.flatMap((g) => Array(g.squares).fill(g.color ?? c.muted));
@@ -388,8 +398,8 @@ function streakFacts({ calendar: { days, total } }) {
   };
 }
 
-function streak(theme, data) {
-  const c = new Card(theme, 1280, 270);
+function streak(data) {
+  const c = new Card(1280, 270);
   const { days } = data.calendar;
   const { longest, list } = streakFacts(data);
   c.heading('Last 12 months', data);
@@ -415,16 +425,16 @@ function streak(theme, data) {
   return c;
 }
 
-function projectsHeading(theme) {
-  const c = new Card(theme, 1280, 80);
+function projectsHeading() {
+  const c = new Card(1280, 80);
   const rnd = random(4);
   c.heading('Projects');
   for (let i = 0; i < 40; i++) c.square(176 + i * 26.9, 30, 22, c.levels[Math.floor(rnd() * 5)], 'pop', 0.1 + i * 0.03);
   return c;
 }
 
-function project(theme, p) {
-  const c = new Card(theme, 630, 220);
+function project(p) {
+  const c = new Card(630, 220);
   c.text(32, 54, fit(p.name, 24, 490), { size: 24, bold: true });
   // A small mirrored pattern made from the repo name, like GitHub's default avatars.
   const hash = createHash('sha1').update(p.name).digest();
@@ -449,8 +459,8 @@ function project(theme, p) {
   return c;
 }
 
-function link(theme, l) {
-  const c = new Card(theme, 300, 84);
+function link(l) {
+  const c = new Card(300, 84);
   const start = (300 - 28 - 14 - textWidth(l.label, 20)) / 2;
   for (let i = 0; i < 10; i++) c.square(20 + i * 26.4, 68, 6, c.levels[1 + (i % 4)], 'pop', 0.1 + i * 0.06);
   c.body += `<g ${c.anim('pop', 0.3)}>`;
@@ -460,8 +470,8 @@ function link(theme, l) {
   return c;
 }
 
-function footer(theme) {
-  const c = new Card(theme, 1280, 150);
+function footer() {
+  const c = new Card(1280, 150);
   c.text(32, 48, '$ git push origin main', { size: 20, bold: true });
   for (let i = 0; i < 50; i++) {
     c.square(32 + i * 24.4, 70, 20, c.levels[0]);
@@ -486,24 +496,24 @@ async function main() {
   const cells = await photoCells(config.photo);
   const note = data.sample ? ' (sample data)' : '';
   const cards = {
-    header: [(t) => header(t, config, cells), `${config.name}, ${config.role}, ${config.location}`],
-    about: [(t) => about(t, config), `About me: ${config.about.map((a) => `${a.message} (${a.date})`).join('; ')}`],
-    stack: [(t) => stack(t, config), `Stack: ${config.stack.map((s) => s.name).join(', ')}`],
-    stats: [(t) => stats(t, data), `GitHub stats${note}: ${statList(data).map(([l, n]) => `${n} ${l}`).join(', ')}`],
-    languages: [(t) => languages(t, data), `Languages${note}: ${languageSquares(data.languages).map((g) => `${g.name} ${g.squares}%`).join(', ')}`],
-    streak: [(t) => streak(t, data), `Last 12 months${note}: ${streakFacts(data).list.map((f) => `${f.value} ${f.label} (${f.dates})`).join(', ')}`],
-    projects: [(t) => projectsHeading(t), 'Projects'],
-    ...Object.fromEntries(config.projects.map((p, i) => [fileName('project', p, i), [(t) => project(t, p), `${p.name}: ${p.description} ${p.language}. ${p.tags.join(', ')}`]])),
-    ...Object.fromEntries(config.links.map((l, i) => [fileName('link', l, i), [(t) => link(t, l), l.label]])),
-    footer: [(t) => footer(t), 'git push origin main: Everything up-to-date'],
+    header: [header(config, cells), `${config.name}, ${config.role}, ${config.location}`],
+    about: [about(config), `About me: ${config.about.map((a) => `${a.message} (${a.date})`).join('; ')}`],
+    stack: [stack(config), `Stack: ${config.stack.map((s) => s.name).join(', ')}`],
+    stats: [stats(data), `GitHub stats${note}: ${statList(data).map(([l, n]) => `${n} ${l}`).join(', ')}`],
+    languages: [languages(data), `Languages${note}: ${languageSquares(data.languages).map((g) => `${g.name} ${g.squares}%`).join(', ')}`],
+    streak: [streak(data), `Last 12 months${note}: ${streakFacts(data).list.map((f) => `${f.value} ${f.label} (${f.dates})`).join(', ')}`],
+    projects: [projectsHeading(), 'Projects'],
+    ...Object.fromEntries(config.projects.map((p, i) => [fileName('project', p, i), [project(p), `${p.name}: ${p.description} ${p.language}. ${p.tags.join(', ')}`]])),
+    ...Object.fromEntries(config.links.map((l, i) => [fileName('link', l, i), [link(l), l.label]])),
+    footer: [footer(), 'git push origin main: Everything up-to-date'],
   };
 
   await rm(here('cards/'), { recursive: true, force: true }); // drops cards that left the config
   await mkdir(here('cards/'), { recursive: true });
-  await Promise.all(Object.entries(cards).flatMap(([name, [draw, label]]) =>
-    Object.keys(THEMES).map(async (t) => writeFile(here(`cards/${name}-${t}.svg`), await draw(t).svg(label)))));
+  await Promise.all(Object.entries(cards).map(async ([name, [card, label]]) =>
+    writeFile(here(`cards/${name}.svg`), await card.svg(label))));
 
-  const img = (name, width) => `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg"><img src="profile/cards/${name}-light.svg" width="${width}" alt="${esc(cards[name][1])}"></picture>`;
+  const img = (name, width) => `<picture><img src="profile/cards/${name}.svg" width="${width}" alt="${esc(cards[name][1])}"></picture>`; // without <picture>, GitHub links the image to its own file
   const linked = (items, prefix, width) => items.map((item, i) => {
     const image = img(fileName(prefix, item, i), width);
     if (item.url) return `<a href="${esc(item.url)}">${image}</a>`;
@@ -522,7 +532,7 @@ async function main() {
     ...rows(linked(config.links, 'link', '23%'), 4),
     row(img('footer', '100%')),
   ].join('\n\n') + '\n');
-  console.log(`Wrote ${Object.keys(cards).length * 2} cards and README.md.`);
+  console.log(`Wrote ${Object.keys(cards).length} cards and README.md.`);
 }
 
 if (import.meta.main) await main();
