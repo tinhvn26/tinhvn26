@@ -25,12 +25,12 @@
 </p>
 
 <p align="center">
-<picture><img src="profile/cards/stats.svg" width="49%" alt="GitHub stats: 299 commits, 13 PRs, 1 issues, 2 stars, 12 repos"></picture>
-<picture><img src="profile/cards/languages.svg" width="49%" alt="Languages: TypeScript 53%, CSS 9%, SCSS 8%, Less 8%, JavaScript 8%, HTML 5%, Other 9%"></picture>
+<picture><img src="profile/cards/stats.svg" width="49%" alt="GitHub stats: 310 commits, 14 PRs, 1 issues, 2 stars, 12 repos"></picture>
+<picture><img src="profile/cards/languages.svg" width="49%" alt="Languages: TypeScript 53%, CSS 9%, SCSS 8%, JavaScript 8%, Less 8%, HTML 5%, Other 9%"></picture>
 </p>
 
 <p align="center">
-<picture><img src="profile/cards/streak.svg" width="100%" alt="Last 12 months: 304 contributions (Dec 21, 2025 – Dec 22, 2026), 4 days current streak (Dec 19 – Dec 22), 17 days longest streak (May 5 – May 21)"></picture>
+<picture><img src="profile/cards/streak.svg" width="100%" alt="Last 12 months: 316 contributions (Dec 21, 2025 – Dec 23, 2026), 5 days current streak (Dec 19 – Dec 23), 17 days longest streak (May 5 – May 21)"></picture>
 </p>
 
 <p align="center">
