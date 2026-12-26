@@ -34,10 +34,11 @@ await Promise.all(files.map(async (file) => {
   assert.match(svg, /prefers-reduced-motion/, file);
   assert.match(svg, /prefers-color-scheme:dark/, file);
   for (const [, name] of svg.matchAll(/var\((--(?!at\b)\w+)\)/g)) assert.equal(svg.split(`${name}:#`).length, 3, `${file} needs ${name} in light and dark`);
-  assert.match(svg, /<g class="back">.*?class="flow"|PROJECTS/s, `${file} has no current in its background`);
+  assert.match(svg, /<g class="back">/, `${file} has no circuit board`);
   const loop = Number(/animation:(\d+)s/.exec(svg)?.[1]);
   assert.ok(loop >= 10 && loop <= 14, `${file} loop is ${loop}s`);
   assert.doesNotMatch(svg, /animation-delay/, `${file} must run on one timeline, or it restarts before it is empty`);
+  assert.doesNotMatch(svg, /[{;]opacity:/, `${file} animates opacity, which makes the page stutter: use seeThrough`);
   for (const [, kind, step] of svg.matchAll(/class="(\w+) d(\d+)"/g)) assert.ok(svg.includes(`@keyframes ${kind}${step}{`), `${file} has no ${kind}${step}`);
 
   // Everything on top of the circuit board must move, or it stays behind when the card clears.
@@ -51,7 +52,7 @@ await Promise.all(files.map(async (file) => {
   }
 
   const parts = svg.match(/@keyframes (pop|flip|lit|grow|lock|wipe|fade)\d+/g);
-  const times = [...svg.matchAll(/@keyframes (?:pop|flip|lit|grow|lock|wipe|fade)\d+\{0%,[\d.]+%,([\d.]+)%,100%\{opacity:0.*?([\d.]+)%,([\d.]+)%\{opacity:1/g)].map((m) => m.slice(1).map(Number));
+  const times = [...svg.matchAll(/@keyframes (?:pop|flip|lit|grow|lock|wipe|fade)\d+\{0%,[\d.]+%,([\d.]+)%,100%\{fill-opacity:0.*?([\d.]+)%,([\d.]+)%\{fill-opacity:1/g)].map((m) => m.slice(1).map(Number));
   assert.equal(times.length, parts.length, `${file} has a part that does not leave`);
   const [gone, built, leave] = [0, 1, 2].map((i) => times.map((t) => t[i]));
   assert.ok(Math.max(...gone) <= 97, `${file} is not empty before it starts again`);

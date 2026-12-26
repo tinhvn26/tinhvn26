@@ -41,9 +41,9 @@ const CSS = `${variables(THEMES.light)}@media (prefers-color-scheme:dark){${vari
 .early,.pulse,.scan,.run,.flow,.rise,.ghostA,.ghostB{opacity:0}
 @media (prefers-reduced-motion:no-preference){
 .pop,.flip,.lit,.grow,.lock,.wipe,.fade,.early,.pulse,.scan,.run{animation:${LOOP}s ease-in-out infinite}
-.flow{animation:flow 3s steps(15) var(--at) infinite}.rise{animation:rise 6s steps(30) var(--at) infinite}
+.flow{animation:flow 4s linear var(--at) infinite}.rise{animation:rise 8s linear var(--at) infinite}
 @keyframes flow{0%{opacity:1;stroke-dashoffset:360}100%{opacity:1;stroke-dashoffset:0}}
-@keyframes rise{0%{opacity:.9}100%{opacity:0;transform:translate(24px,-150px)}}
+@keyframes rise{12%{opacity:.9}100%{opacity:0;transform:translate(24px,-150px)}}
 ${['A', 'B'].map((side, i) => glitch(side, i ? -1 : 1)).join('\n')}
 }`;
 
@@ -71,6 +71,9 @@ const MOVES = {
   scan: [[24, 'opacity:0;transform:none'], [25, 'opacity:1'], [32, 'opacity:1'], [33, 'opacity:0;transform:translateY(356px)']],
   run: [[0, 'opacity:0;stroke-dashoffset:100'], [1, 'opacity:1'], [17, 'opacity:1'], [18, 'opacity:0;stroke-dashoffset:0']],
 };
+// Browsers redraw everything with an animated "opacity" on a layer of its own in every frame, which made the
+// cards stutter. See-through paint looks the same and needs no layers.
+const seeThrough = (css) => css.replace(/(?<![-\w])opacity:([\d.]+)/g, 'fill-opacity:$1;stroke-opacity:$1');
 const leavesByItself = (kind) => MOVES[kind].at(-1)[1].startsWith('opacity:0'); // "early", "pulse", "scan" and "run"
 function keyframes(kind, step, lastStep) {
   const frames = MOVES[kind].map(([percent, style]) => [[percent + (step * 2) / LOOP], style]);
@@ -247,7 +250,8 @@ async function font(weight, chars) {
 class Card {
   static made = 0;
   seed = ++Card.made; // every card gets its own circuit, the same one on every render
-  body = '';
+  #body = '';
+  #squares = new Map();
   moves = new Set();
   solids = []; // boxes around text and blocks, the circuit goes around them
   chars = { 400: '', 700: '' };
@@ -262,9 +266,25 @@ class Card {
     return `class="${kind} d${step}"`;
   }
 
+  // Every animation costs time in every frame, so squares that move alike become one group with one animation.
+  drawSquares() {
+    for (const [move, squares] of this.#squares) this.#body += `<g ${move}>${squares}</g>`;
+    this.#squares.clear();
+  }
+
+  get body() { // whatever comes next goes on top of the squares so far
+    this.drawSquares();
+    return this.#body;
+  }
+
+  set body(value) {
+    this.#body = value;
+  }
+
   square(x, y, size, fill, kind = 'pop', delay = Math.round((x / this.w) * 6) / 10, extra = '') {
     this.solids.push([x - 8, y - 8, x + size + 8, y + size + 8]);
-    this.body += `<rect ${this.anim(kind, delay)} x="${r(x)}" y="${r(y)}" width="${r(size)}" height="${r(size)}" fill="${fill}"${extra}/>`;
+    const move = this.anim(kind, Math.round(delay / 0.06) * 0.06);
+    this.#squares.set(move, `${this.#squares.get(move) ?? ''}<rect x="${r(x)}" y="${r(y)}" width="${r(size)}" height="${r(size)}" fill="${fill}"${extra}/>`);
   }
 
   plate(x, y, w, h, fill, cut = 12) {
@@ -311,12 +331,13 @@ class Card {
 
   // A circuit board that never pauses, so a card is not blank while its content comes and goes: a grid, traces
   // from the edges with current running through them, and sparks. It keeps clear of the content.
-  // Any change redraws the whole card, so everything moves together 5 times a second, and cards take turns.
+  // Only the big cards move: with a dozen cards redrawing at once, the page drops to a third of its frame rate.
   backdrop() {
     const { w, h, levels } = this;
     const rnd = random(this.seed);
     const between = (low, high) => low + Math.floor(rnd() * (high - low + 1));
-    const at = (ticks) => `style="--at:-${(between(0, ticks - 1) / 5 + (this.seed % 5) / 25).toFixed(2)}s"`;
+    const at = (seconds) => `style="--at:-${between(0, seconds * 10) / 10}s"`;
+    const moves = w * h > 400000;
     const CELL = 32;
     const [cols, rows] = [Math.floor(w / CELL), Math.floor(h / CELL)];
     const taken = new Set();
@@ -347,15 +368,15 @@ class Card {
       const [x, y] = points.at(-1);
       traces += d;
       nodes += `M${x * CELL - 5} ${y * CELL - 5}h10v10h-10z`;
-      moving += `<path class="flow" ${at(15)} d="${d}" fill="none" stroke="${levels[3]}" stroke-width="3" stroke-dasharray="28 332"/>`;
+      if (moves) moving += `<path class="flow" ${at(4)} d="${d}" fill="none" stroke="${levels[3]}" stroke-width="3" stroke-dasharray="28 332"/>`;
       left--;
     }
-    left = Math.round((w * h) / 50000);
+    left = moves ? Math.round((w * h) / 50000) : 0;
     for (let attempt = 0; attempt < 200 && left; attempt++) {
       const [x, y, size] = [between(20, w - 50), between(Math.round(h * 0.4), h - 12), between(4, 7)];
       if (![0, 1, 2, 3, 4, 5, 6].every((n) => clear(x + n * 4, y - n * 25))) continue;
       left--;
-      moving += `<rect class="rise" ${at(30)} x="${x}" y="${y}" width="${size}" height="${size}" fill="${levels[between(2, 3)]}"/>`;
+      moving += `<rect class="rise" ${at(8)} x="${x}" y="${y}" width="${size}" height="${size}" fill="${levels[between(2, 3)]}"/>`;
     }
     return `<defs><pattern id="grid" width="${CELL}" height="${CELL}" patternUnits="userSpaceOnUse"><path d="M${CELL} 0H0V${CELL}" fill="none" stroke="${levels[0]}" stroke-width="2"/></pattern>`
       + `<radialGradient id="glow" cx="1" cy="1" r="1"><stop offset="0" stop-color="${levels[3]}" stop-opacity=".22"/><stop offset=".7" stop-color="${levels[3]}" stop-opacity="0"/></radialGradient></defs>`
@@ -374,7 +395,7 @@ class Card {
     const moves = [...this.moves].map((m) => m.split(' ')).sort(([a, i], [b, j]) => a.localeCompare(b) || i - j);
     const lastStep = Math.max(...moves.filter(([kind]) => !leavesByItself(kind)).map(([, step]) => step));
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.w} ${this.h}" width="${this.w}" height="${this.h}" role="img" aria-label="${esc(label)}">`
-      + `<style>${fonts.join('')}text{font-family:JB,ui-monospace,monospace}${CSS}\n@media (prefers-reduced-motion:no-preference){${moves.map((m) => keyframes(...m, lastStep)).join('')}}</style>`
+      + `<style>${fonts.join('')}text{font-family:JB,ui-monospace,monospace}${seeThrough(`${CSS}\n@media (prefers-reduced-motion:no-preference){${moves.map((m) => keyframes(...m, lastStep)).join('')}}`)}</style>`
       + `<path fill="${this.card}" stroke="${this.border}" stroke-width="2" d="${frame}"/>${backdrop}${this.body}</svg>\n`;
   }
 }
@@ -396,11 +417,11 @@ function header(config, cells) {
   c.text(1236, 29, `@${config.username}`, { fill: c.muted, anchor: 'end' });
 
   // Only the face, like a hologram, in slices that slip during a glitch.
-  for (let top = 0; top < N; top += 5) {
-    c.body += `<g class="${['slipA', 'slipB', 'still'][(top / 5) % 3]}">`;
-    for (let i = top * N; i < (top + 5) * N; i++) {
+  for (const [n, slice] of ['slipA', 'slipB', 'still'].entries()) {
+    c.body += `<g class="${slice}">`;
+    for (let i = 0; i < N * N; i++) {
       const [x, y] = [i % N, Math.floor(i / N)];
-      if (cells[i] !== null) c.square(56 + x * 9, 72 + y * 9, 7.6, c.photo[cells[i]], 'pop', (x + y) * 0.022);
+      if (cells[i] !== null && Math.floor(y / 5) % 3 === n) c.square(56 + x * 9, 72 + y * 9, 7.6, c.photo[cells[i]], 'pop', (x + y) * 0.022);
     }
     c.body += '</g>';
   }
@@ -600,8 +621,9 @@ function featured(card) {
 
   c.text(32, 640, `${race.requests} requests at once, ${race.stock} items left`, { bold: true, delay: 0.5 });
   const pitch = 388 / race.requests;
+  for (let i = 0; i < race.requests; i++) c.square(32 + i * pitch + pitch / 2 - 6, 654 + pitch / 2 - 6, 6, c.levels[1]);
+  c.drawSquares();
   for (let i = 0; i < race.requests; i++) {
-    c.square(32 + i * pitch + pitch / 2 - 6, 654 + pitch / 2 - 6, 6, c.levels[1]);
     c.square(32 + i * pitch, 654, pitch - 5, c.levels[i < race.stock ? 3 : 2], i < race.stock ? 'pop' : 'early', 0.7 + i * 0.05); // refused ones light up, then go out
   }
   c.text(32, 706, `${race.stock} succeed`, { size: 16, delay: 2.6 });
@@ -644,6 +666,7 @@ function decisions({ decisions: list, missing }) {
     const start = 0.2 + i * 0.5;
     const cell = (x, y, level, animation, delay) => c.square(left + x * pitch, 76 + y * pitch, pitch - 6, c.levels[level], animation, delay);
     for (let n = 0; n < 40; n++) cell(n % 8, Math.floor(n / 8), 0, 'pop', start + (n % 8) * 0.03);
+    c.drawSquares();
     for (const [x, y, level, animation, step] of SCENES[d.scene]) cell(x, y, level, animation, start + step * 0.1);
     wrap(d.title, 20, w, 2).forEach((line, n) => c.text(left, words + n * 27, line, { size: 20, bold: true, delay: start }));
     let y = words + 66;
@@ -739,7 +762,7 @@ function streak(data) {
   for (const { date, week, weekday } of cells) {
     const [left, middle] = at(week, weekday);
     c.solids.push([left - 8, middle - 14, left + 40, middle + 20]);
-    const move = c.anim('fade', week * 0.018 + weekday * 0.02);
+    const move = c.anim('fade', Math.round(week * 0.3 + weekday / 3) * 0.06);
     floor.set(move, (floor.get(move) ?? '') + top(left, middle));
     if (date.endsWith('-01')) {
       const [x, y] = at(week, 7);
@@ -831,10 +854,9 @@ function link(l) {
 function footer() {
   const c = new Card(1280, 144);
   c.heading('11', '$ git push origin main');
-  for (let i = 0; i < 50; i++) {
-    c.square(39 + i * 24.4, 77, 6, c.levels[1]);
-    c.square(32 + i * 24.4, 70, 20, c.levels[1 + Math.floor(i / 12.5)], 'pop', 0.4 + i * 0.04);
-  }
+  for (let i = 0; i < 50; i++) c.square(39 + i * 24.4, 77, 6, c.levels[1]);
+  c.drawSquares();
+  for (let i = 0; i < 50; i++) c.square(32 + i * 24.4, 70, 20, c.levels[1 + Math.floor(i / 12.5)], 'pop', 0.4 + i * 0.04);
   c.text(44, 122, 'Everything up-to-date', { size: 20, fill: c.muted, delay: 2.5 });
   return c;
 }
