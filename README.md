@@ -5,11 +5,8 @@
 </p>
 
 <p align="center">
-<picture><img src="profile/cards/intro.svg" width="100%" alt="I build back-end systems with NestJS and TypeScript. Right now I am building Marketplace, a multi-vendor shop, and learning how to keep orders and stock correct."></picture>
-</p>
-
-<p align="center">
-<picture><img src="profile/cards/about.svg" width="100%" alt="About me: Building Marketplace, a multi-vendor shop with NestJS and Next.js (now); Shipped a phishing website classifier for a machine learning course (Dec 2026); Learning NestJS and writing my own notes on it (Nov 2026); Joined GitHub (Dec 2024)"></picture>
+<picture><img src="profile/cards/intro.svg" width="49%" alt="I build back-end systems with NestJS and TypeScript. Right now I am building Marketplace, a multi-vendor shop, and learning how to keep orders and stock correct."></picture>
+<picture><img src="profile/cards/about.svg" width="49%" alt="About me: Building Marketplace, a multi-vendor shop with NestJS and Next.js (now); Shipped a phishing website classifier for a machine learning course (Dec 2026); Learning NestJS and writing my own notes on it (Nov 2026); Joined GitHub (Dec 2024)"></picture>
 </p>
 
 <p align="center">
@@ -25,12 +22,12 @@
 </p>
 
 <p align="center">
-<picture><img src="profile/cards/stats.svg" width="49%" alt="GitHub stats: 338 commits, 14 PRs, 1 issues, 2 stars, 12 repos"></picture>
+<picture><img src="profile/cards/stats.svg" width="49%" alt="GitHub stats: 339 commits, 14 PRs, 1 issues, 2 stars, 12 repos"></picture>
 <picture><img src="profile/cards/languages.svg" width="49%" alt="Languages: TypeScript 53%, CSS 9%, SCSS 8%, JavaScript 8%, Less 8%, HTML 5%, Other 9%"></picture>
 </p>
 
 <p align="center">
-<picture><img src="profile/cards/streak.svg" width="100%" alt="Last 12 months: 344 contributions (Dec 21, 2025 – Dec 26, 2026), 8 days current streak (Dec 19 – Dec 26), 17 days longest streak (May 5 – May 21)"></picture>
+<picture><img src="profile/cards/streak.svg" width="100%" alt="Last 12 months: 345 contributions (Dec 21, 2025 – Dec 26, 2026), 8 days current streak (Dec 19 – Dec 26), 17 days longest streak (May 5 – May 21)"></picture>
 </p>
 
 <p align="center">
@@ -48,15 +45,15 @@
 </p>
 
 <p align="center">
-<a href="https://www.facebook.com/profile.php?id=61583257719121"><picture><img src="profile/cards/link-1-facebook.svg" width="23%" alt="Facebook"></picture></a>
-<a href="https://www.instagram.com/dangnhattinh1/"><picture><img src="profile/cards/link-2-instagram.svg" width="23%" alt="Instagram"></picture></a>
-<a href="https://leetcode.com/u/tinhvn/"><picture><img src="profile/cards/link-3-leetcode.svg" width="23%" alt="LeetCode"></picture></a>
-<a href="mailto:tinhdang6868@gmail.com"><picture><img src="profile/cards/link-4-email.svg" width="23%" alt="Email"></picture></a>
+<a href="https://www.facebook.com/profile.php?id=61583257719121"><picture><img src="profile/cards/link-1-facebook.svg" width="32%" alt="Facebook"></picture></a>
+<a href="https://www.instagram.com/dangnhattinh1/"><picture><img src="profile/cards/link-2-instagram.svg" width="32%" alt="Instagram"></picture></a>
+<a href="https://leetcode.com/u/tinhvn/"><picture><img src="profile/cards/link-3-leetcode.svg" width="32%" alt="LeetCode"></picture></a>
 </p>
 
 <p align="center">
-<a href="https://codeforces.com/profile/Tinh"><picture><img src="profile/cards/link-5-codeforces.svg" width="23%" alt="Codeforces"></picture></a>
-<a href="https://atcoder.jp/users/DangTimmyTM"><picture><img src="profile/cards/link-6-atcoder.svg" width="23%" alt="AtCoder"></picture></a>
+<a href="mailto:tinhdang6868@gmail.com"><picture><img src="profile/cards/link-4-email.svg" width="32%" alt="Email"></picture></a>
+<a href="https://codeforces.com/profile/Tinh"><picture><img src="profile/cards/link-5-codeforces.svg" width="32%" alt="Codeforces"></picture></a>
+<a href="https://atcoder.jp/users/DangTimmyTM"><picture><img src="profile/cards/link-6-atcoder.svg" width="32%" alt="AtCoder"></picture></a>
 </p>
 
 <p align="center">
