@@ -38,10 +38,12 @@ const LOOP = 14; // seconds
 const CSS = `${variables(THEMES.light)}@media (prefers-color-scheme:dark){${variables(THEMES.dark)}}
 .pop,.flip,.lit,.grow,.lock,.wipe{transform-box:fill-box;transform-origin:center}
 .grow{transform-origin:bottom}.wipe{transform-origin:left}
-.early,.pulse,.scan,.run,.flow,.rise,.ghostA,.ghostB{opacity:0}
+.early,.pulse,.scan,.run,.flow,.rise,.wave,.ghostA,.ghostB{opacity:0}
+.wave rect{width:27px;height:27px}
 @media (prefers-reduced-motion:no-preference){
 .pop,.flip,.lit,.grow,.lock,.wipe,.fade,.early,.pulse,.scan,.run{animation:${LOOP}s ease-in-out infinite}
-.flow{animation:flow 4s linear var(--at) infinite}.rise{animation:rise 8s linear var(--at) infinite}
+.flow{animation:flow 4s linear var(--at) infinite}.rise{animation:rise 8s linear var(--at) infinite}.wave{animation:wave 7s ease-in-out var(--at) infinite}
+@keyframes wave{0%,46%,100%{opacity:0}23%{opacity:1}}
 @keyframes flow{0%{opacity:1;stroke-dashoffset:360}100%{opacity:1;stroke-dashoffset:0}}
 @keyframes rise{12%{opacity:.9}100%{opacity:0;transform:translate(24px,-150px)}}
 ${['A', 'B'].map((side, i) => glitch(side, i ? -1 : 1)).join('\n')}
@@ -378,9 +380,22 @@ class Card {
       left--;
       moving += `<rect class="rise" ${at(8)} x="${x}" y="${y}" width="${size}" height="${size}" fill="${levels[between(2, 3)]}"/>`;
     }
+    // Soft waves of light roll out of the glowing corner: every grid square brightens and fades, the further away the later.
+    const waves = Array.from({ length: moves ? 28 : 0 }, () => '');
+    const [bendX, bendY] = [rnd() * 6, rnd() * 6]; // so the waves are not perfect circles
+    for (let y = 0; waves.length && y < h; y += CELL) for (let x = 0; x < w; x += CELL) {
+      if (w - x + y < 58 || x + h - y < 58) continue; // the cut corners
+      const [col, row] = [x / CELL, y / CELL];
+      const late = Math.hypot(cols - col, rows - row) / 20 + Math.sin(row / 2.6 + bendX) * 0.09 + Math.sin(col / 4.3 + bendY) * 0.12 + rnd() * 0.05;
+      // Not behind text and blocks: hardly visible there, and every square costs frame rate.
+      if (this.solids.some(([left, top, right, bottom]) => x + CELL > left && x < right && y + CELL > top && y < bottom)) continue;
+      const strength = ['1C', '2A', '3A', '4C'][between(0, 3)];
+      waves[Math.floor((late - Math.floor(late)) * 28)] += `<rect x="${x + 3}" y="${y + 3}" fill="${THEMES.light.levels[3]}${strength}"/>`; // the same orange in both themes
+    }
+    const wave = waves.map((squares, i) => `<g class="wave" style="--at:${r(i / 4 - 7)}s">${squares}</g>`).join('');
     return `<defs><pattern id="grid" width="${CELL}" height="${CELL}" patternUnits="userSpaceOnUse"><path d="M${CELL} 0H0V${CELL}" fill="none" stroke="${levels[0]}" stroke-width="2"/></pattern>`
       + `<radialGradient id="glow" cx="1" cy="1" r="1"><stop offset="0" stop-color="${levels[3]}" stop-opacity=".22"/><stop offset=".7" stop-color="${levels[3]}" stop-opacity="0"/></radialGradient></defs>`
-      + `<g class="back"><path fill="url(#grid)" d="${this.frame}"/><path fill="url(#glow)" d="${this.frame}"/>`
+      + `<g class="back"><path fill="url(#grid)" d="${this.frame}"/><path fill="url(#glow)" d="${this.frame}"/>${wave}`
       + `<path fill="none" stroke="${levels[1]}" stroke-width="2" d="${traces}"/><path fill="${this.card}" stroke="${levels[1]}" stroke-width="2" d="${nodes}"/>${moving}</g>`;
   }
 

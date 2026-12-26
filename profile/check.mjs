@@ -43,7 +43,7 @@ await Promise.all(files.map(async (file) => {
 
   // Everything on top of the circuit board must move, or it stays behind when the card clears.
   const parents = [];
-  const drawn = svg.replace(/^.*?<\/style><path [^>]*\/>/s, '').replace(/<defs>.*?<\/defs><g class="back">.*?<\/g>/s, '');
+  const drawn = svg.replace(/^.*?<\/style><path [^>]*\/>/s, '').replace(/<g class="wave".*?<\/g>/g, '').replace(/<defs>.*?<\/defs><g class="back">.*?<\/g>/s, '');
   for (const [tag, close, name, attributes, empty] of drawn.matchAll(/<(\/?)(\w+)([^>]*?)(\/?)>/g)) {
     if (close) { parents.pop(); continue; }
     const moves = parents.at(-1) || attributes.includes(' class="');
