@@ -33,15 +33,16 @@ await Promise.all(files.map(async (file) => {
   assert.match(svg, /font\/woff2;base64/, file);
   assert.match(svg, /prefers-reduced-motion/, file);
   assert.match(svg, /prefers-color-scheme:dark/, file);
-  for (const [, name] of svg.matchAll(/var\((--\w+)\)/g)) assert.equal(svg.split(`${name}:#`).length, 3, `${file} needs ${name} in light and dark`);
+  for (const [, name] of svg.matchAll(/var\((--(?!at\b)\w+)\)/g)) assert.equal(svg.split(`${name}:#`).length, 3, `${file} needs ${name} in light and dark`);
+  assert.match(svg, /<g class="back">.*?class="flow"|PROJECTS/s, `${file} has no current in its background`);
   const loop = Number(/animation:(\d+)s/.exec(svg)?.[1]);
   assert.ok(loop >= 10 && loop <= 14, `${file} loop is ${loop}s`);
   assert.doesNotMatch(svg, /animation-delay/, `${file} must run on one timeline, or it restarts before it is empty`);
   for (const [, kind, step] of svg.matchAll(/class="(\w+) d(\d+)"/g)) assert.ok(svg.includes(`@keyframes ${kind}${step}{`), `${file} has no ${kind}${step}`);
 
-  // Everything inside the frame must move, or it stays behind when the card clears.
+  // Everything on top of the circuit board must move, or it stays behind when the card clears.
   const parents = [];
-  const drawn = svg.replace(/^.*?<\/style><path [^>]*\/>/s, '').replace(/<(clipPath|linearGradient).*?<\/\1>/gs, '');
+  const drawn = svg.replace(/^.*?<\/style><path [^>]*\/>/s, '').replace(/<defs>.*?<\/defs><g class="back">.*?<\/g>/s, '');
   for (const [tag, close, name, attributes, empty] of drawn.matchAll(/<(\/?)(\w+)([^>]*?)(\/?)>/g)) {
     if (close) { parents.pop(); continue; }
     const moves = parents.at(-1) || attributes.includes(' class="');

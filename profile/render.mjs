@@ -38,9 +38,12 @@ const LOOP = 14; // seconds
 const CSS = `${variables(THEMES.light)}@media (prefers-color-scheme:dark){${variables(THEMES.dark)}}
 .pop,.flip,.lit,.grow,.lock,.wipe{transform-box:fill-box;transform-origin:center}
 .grow{transform-origin:bottom}.wipe{transform-origin:left}
-.early,.pulse,.scan,.run,.ghostA,.ghostB{opacity:0}
+.early,.pulse,.scan,.run,.flow,.rise,.ghostA,.ghostB{opacity:0}
 @media (prefers-reduced-motion:no-preference){
 .pop,.flip,.lit,.grow,.lock,.wipe,.fade,.early,.pulse,.scan,.run{animation:${LOOP}s ease-in-out infinite}
+.flow{animation:flow 3s steps(15) var(--at) infinite}.rise{animation:rise 6s steps(30) var(--at) infinite}
+@keyframes flow{0%{opacity:1;stroke-dashoffset:360}100%{opacity:1;stroke-dashoffset:0}}
+@keyframes rise{0%{opacity:.9}100%{opacity:0;transform:translate(24px,-150px)}}
 ${['A', 'B'].map((side, i) => glitch(side, i ? -1 : 1)).join('\n')}
 }`;
 
@@ -242,8 +245,11 @@ async function font(weight, chars) {
 }
 
 class Card {
+  static made = 0;
+  seed = ++Card.made; // every card gets its own circuit, the same one on every render
   body = '';
   moves = new Set();
+  solids = []; // boxes around text and blocks, the circuit goes around them
   chars = { 400: '', 700: '' };
 
   constructor(w, h) {
@@ -257,10 +263,12 @@ class Card {
   }
 
   square(x, y, size, fill, kind = 'pop', delay = Math.round((x / this.w) * 6) / 10, extra = '') {
+    this.solids.push([x - 8, y - 8, x + size + 8, y + size + 8]);
     this.body += `<rect ${this.anim(kind, delay)} x="${r(x)}" y="${r(y)}" width="${r(size)}" height="${r(size)}" fill="${fill}"${extra}/>`;
   }
 
   plate(x, y, w, h, fill, cut = 12) {
+    this.solids.push([x - 8, y - 8, x + w + 8, y + h + 8]);
     this.body += `<path fill="${fill}" d="${plate(x, y, w, h, cut)}"/>`;
   }
 
@@ -275,6 +283,8 @@ class Card {
 
   text(x, y, s, { size = 18, fill = this.ink, bold = false, anchor, delay = 0 } = {}) {
     this.chars[bold ? 700 : 400] += s;
+    const left = x - textWidth(s, size) * ({ middle: 0.5, end: 1 }[anchor] ?? 0);
+    this.solids.push([left - 10, y - size - 6, left + textWidth(s, size) + 10, y + size * 0.3 + 8]);
     this.body += `<text ${this.anim('fade', delay)} x="${r(x)}" y="${r(y)}" font-size="${size}" fill="${fill}"${bold ? ' font-weight="700"' : ''}${anchor ? ` text-anchor="${anchor}"` : ''}>${esc(s)}</text>`;
   }
 
@@ -299,10 +309,65 @@ class Card {
       : `<path fill="none" stroke="${fill}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="${lines}"/>`}</g>`;
   }
 
+  // A circuit board that never pauses, so a card is not blank while its content comes and goes: a grid, traces
+  // from the edges with current running through them, and sparks. It keeps clear of the content.
+  // Any change redraws the whole card, so everything moves together 5 times a second, and cards take turns.
+  backdrop() {
+    const { w, h, levels } = this;
+    const rnd = random(this.seed);
+    const between = (low, high) => low + Math.floor(rnd() * (high - low + 1));
+    const at = (ticks) => `style="--at:-${(between(0, ticks - 1) / 5 + (this.seed % 5) / 25).toFixed(2)}s"`;
+    const CELL = 32;
+    const [cols, rows] = [Math.floor(w / CELL), Math.floor(h / CELL)];
+    const taken = new Set();
+    const clear = (x, y) => !this.solids.some(([left, top, right, bottom]) => x > left && x < right && y > top && y < bottom);
+    const halfway = (a, b) => `${(a[0] + b[0]) / 2},${(a[1] + b[1]) / 2}`; // where two diagonals would cross
+    const open = (from, to) => to[0] > 0 && to[1] > 0 && to[0] <= cols && to[1] < rows && !taken.has(`${to}`) && !taken.has(halfway(from, to))
+      && [0, 0.25, 0.5, 0.75, 1].every((t) => clear((from[0] + (to[0] - from[0]) * t) * CELL, (from[1] + (to[1] - from[1]) * t) * CELL));
+    let traces = '';
+    let nodes = '';
+    let moving = '';
+    let left = Math.max(2, Math.round((w * h) / 40000));
+    for (let attempt = 0; attempt < 400 && left; attempt++) {
+      const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][between(0, 3)];
+      const from = [dx ? (dx > 0 ? 0 : w / CELL) : between(1, cols), dy ? (dy > 0 ? 0 : h / CELL) : between(1, rows - 1)];
+      const points = [from];
+      let side = 0; // -1 and 1 are the diagonals
+      for (let steps = between(5, 18); steps; steps--) {
+        const at = points.at(-1);
+        const ahead = (turn) => [(dx < 0 ? Math.ceil(at[0]) : at[0]) + (dx || turn), (dy < 0 ? Math.ceil(at[1]) : at[1]) + (dy || turn)];
+        if (rnd() < 0.35) side = side ? 0 : between(0, 1) * 2 - 1;
+        const next = [side, 0, 1, -1].map(ahead).find((to) => open(at, to));
+        if (!next) break;
+        points.push(next);
+      }
+      if (points.length < 4) continue;
+      points.forEach((p, i) => taken.add(`${p}`).add(halfway(p, points[i - 1] ?? p)));
+      const d = points.map(([x, y], i) => `${i ? 'L' : 'M'}${r(x * CELL)} ${r(y * CELL)}`).join('');
+      const [x, y] = points.at(-1);
+      traces += d;
+      nodes += `M${x * CELL - 5} ${y * CELL - 5}h10v10h-10z`;
+      moving += `<path class="flow" ${at(15)} d="${d}" fill="none" stroke="${levels[3]}" stroke-width="3" stroke-dasharray="28 332"/>`;
+      left--;
+    }
+    left = Math.round((w * h) / 50000);
+    for (let attempt = 0; attempt < 200 && left; attempt++) {
+      const [x, y, size] = [between(20, w - 50), between(Math.round(h * 0.4), h - 12), between(4, 7)];
+      if (![0, 1, 2, 3, 4, 5, 6].every((n) => clear(x + n * 4, y - n * 25))) continue;
+      left--;
+      moving += `<rect class="rise" ${at(30)} x="${x}" y="${y}" width="${size}" height="${size}" fill="${levels[between(2, 3)]}"/>`;
+    }
+    return `<defs><pattern id="grid" width="${CELL}" height="${CELL}" patternUnits="userSpaceOnUse"><path d="M${CELL} 0H0V${CELL}" fill="none" stroke="${levels[0]}" stroke-width="2"/></pattern>`
+      + `<radialGradient id="glow" cx="1" cy="1" r="1"><stop offset="0" stop-color="${levels[3]}" stop-opacity=".22"/><stop offset=".7" stop-color="${levels[3]}" stop-opacity="0"/></radialGradient></defs>`
+      + `<g class="back"><path fill="url(#grid)" d="${this.frame}"/><path fill="url(#glow)" d="${this.frame}"/>`
+      + `<path fill="none" stroke="${levels[1]}" stroke-width="2" d="${traces}"/><path fill="${this.card}" stroke="${levels[1]}" stroke-width="2" d="${nodes}"/>${moving}</g>`;
+  }
+
   async svg(label) {
     const { w, h } = this;
     const cut = r(Math.min(28, h * 0.2));
-    const frame = plate(1, 1, w - 2, h - 2, cut);
+    const frame = (this.frame = plate(1, 1, w - 2, h - 2, cut));
+    const backdrop = this.backdrop();
     this.body += `<path ${this.anim('fade')} fill="none" stroke="${this.levels[3]}" stroke-width="5" d="M${w - 1 - cut} 1l${cut} ${cut}M${1 + cut} ${h - 1}l${-cut} ${-cut}"/>`
       + `<path ${this.anim('run')} fill="none" stroke="${this.levels[4]}" stroke-width="4" pathLength="100" stroke-dasharray="8 92" d="${frame}"/>`;
     const fonts = await Promise.all([400, 700].filter((w) => this.chars[w]).map((w) => font(w, this.chars[w])));
@@ -310,7 +375,7 @@ class Card {
     const lastStep = Math.max(...moves.filter(([kind]) => !leavesByItself(kind)).map(([, step]) => step));
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.w} ${this.h}" width="${this.w}" height="${this.h}" role="img" aria-label="${esc(label)}">`
       + `<style>${fonts.join('')}text{font-family:JB,ui-monospace,monospace}${CSS}\n@media (prefers-reduced-motion:no-preference){${moves.map((m) => keyframes(...m, lastStep)).join('')}}</style>`
-      + `<path fill="${this.card}" stroke="${this.border}" stroke-width="2" d="${frame}"/>${this.body}</svg>\n`;
+      + `<path fill="${this.card}" stroke="${this.border}" stroke-width="2" d="${frame}"/>${backdrop}${this.body}</svg>\n`;
   }
 }
 
@@ -670,19 +735,25 @@ function streak(data) {
   const [w, d] = [WEEK, DAY].map((side) => side.map((n) => r(n * 0.86))); // the rest is the gap between days
   const top = (x, y) => `M${r(x)} ${r(y)}l${w} ${d} ${-w[0]} ${-w[1]}z`;
   const cells = days.map((entry, i) => ({ ...entry, i, week: Math.floor((i + offset) / 7), weekday: (i + offset) % 7 }));
+  const floor = new Map(); // days that appear together are one shape, which is much cheaper to draw
   for (const { date, week, weekday } of cells) {
-    c.body += `<path ${c.anim('pop', week * 0.018 + weekday * 0.02)} fill="${c.levels[0]}" d="${top(...at(week, weekday))}"/>`;
+    const [left, middle] = at(week, weekday);
+    c.solids.push([left - 8, middle - 14, left + 40, middle + 20]);
+    const move = c.anim('fade', week * 0.018 + weekday * 0.02);
+    floor.set(move, (floor.get(move) ?? '') + top(left, middle));
     if (date.endsWith('-01')) {
       const [x, y] = at(week, 7);
       c.text(x, y + 18, day(date, { day: undefined }), { size: 14, fill: c.muted, delay: week * 0.018 });
     }
   }
+  for (const [move, d] of floor) c.body += `<path ${move} fill="${c.levels[0]}" d="${d}"/>`;
   const most = Math.max(...days.map(({ count }) => count));
   const blocks = cells.filter(({ count }) => count).sort((a, b) => b.week - a.week || a.weekday - b.weekday); // far to near, so near ones cover far ones
   for (const { i, count, level, week, weekday } of blocks) {
     const h = r(Math.max(4, (count / most) * TALLEST));
     const [x, ground] = at(week, weekday);
     const y = ground - h;
+    c.solids.push([x - 8, y - 14, x + 40, ground]);
     c.body += `<g ${c.anim('grow', 0.4 + week * 0.02 + weekday * 0.02)}><path fill="${c.levels[level]}" d="M${r(x)} ${r(y)}l${w} ${d}v${h}l${-w[0]} ${-w[1]} ${-d[0]} ${-d[1]}z"/>`
       + `<path fill="${c.sides[level - 1]}" fill-opacity=".5" d="M${r(x + d[0])} ${r(y + d[1])}l${w}v${h}l${-w[0]} ${-w[1]}z"/>`
       + `<path fill="${c.sides[level - 1]}" d="M${r(x)} ${r(y)}l${d}v${h}l${-d[0]} ${-d[1]}z"/></g>`;
