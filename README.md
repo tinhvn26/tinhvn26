@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-<picture><img src="profile/cards/stats.svg" width="49%" alt="GitHub stats: 341 commits, 14 PRs, 1 issues, 2 stars, 12 repos"></picture>
+<picture><img src="profile/cards/stats.svg" width="49%" alt="GitHub stats: 342 commits, 14 PRs, 1 issues, 2 stars, 12 repos"></picture>
 <picture><img src="profile/cards/languages.svg" width="49%" alt="Languages: TypeScript 53%, CSS 9%, JavaScript 9%, SCSS 8%, Less 8%, HTML 4%, Other 9%"></picture>
 </p>
 
