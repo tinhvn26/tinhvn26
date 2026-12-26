@@ -49,8 +49,8 @@ await Promise.all(files.map(async (file) => {
     if (!empty) parents.push(moves);
   }
 
-  const parts = svg.match(/@keyframes (pop|flip|drop|lit|fade)\d+/g);
-  const times = [...svg.matchAll(/@keyframes (?:pop|flip|drop|lit|fade)\d+\{0%,[\d.]+%,([\d.]+)%,100%\{opacity:0.*?([\d.]+)%,([\d.]+)%\{opacity:1/g)].map((m) => m.slice(1).map(Number));
+  const parts = svg.match(/@keyframes (pop|flip|drop|lit|grow|fade)\d+/g);
+  const times = [...svg.matchAll(/@keyframes (?:pop|flip|drop|lit|grow|fade)\d+\{0%,[\d.]+%,([\d.]+)%,100%\{opacity:0.*?([\d.]+)%,([\d.]+)%\{opacity:1/g)].map((m) => m.slice(1).map(Number));
   assert.equal(times.length, parts.length, `${file} has a part that does not leave`);
   const [gone, built, leave] = [0, 1, 2].map((i) => times.map((t) => t[i]));
   assert.ok(Math.max(...gone) <= 97, `${file} is not empty before it starts again`);

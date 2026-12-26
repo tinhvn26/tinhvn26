@@ -11,11 +11,13 @@ const THEMES = {
   light: {
     card: '#FFF5EE', border: '#F3D5C5', ink: '#24100A', muted: '#80604F',
     levels: ['#F5E4DA', '#FFCBB0', '#FF9466', '#F4511E', '#C22A08'],
+    sides: ['#FF9466', '#F4511E', '#C22A08', '#7F1804'], // of a 3D block with level 1 to 4
     photo: ['#C22A08', '#F4511E', '#FF9466', '#FFCBB0'], // dark parts of the photo to light parts
   },
   dark: {
     card: '#150B07', border: '#331E15', ink: '#FFF5EE', muted: '#AE9285',
     levels: ['#26140D', '#6A1A0C', '#B82E0E', '#F4511E', '#FF8A5C'],
+    sides: ['#3A0F07', '#6A1A0C', '#A3260B', '#E0410F'],
     photo: ['#47120A', '#B82E0E', '#F4511E', '#FF8A5C', '#FFD0B8'],
   },
 };
@@ -25,18 +27,20 @@ const THEMES = {
 const PALETTE = {
   ...Object.fromEntries(['card', 'border', 'ink', 'muted'].map((name) => [name, `var(--${name})`])),
   levels: [0, 1, 2, 3, 4].map((i) => `var(--l${i})`),
+  sides: [0, 1, 2, 3].map((i) => `var(--s${i})`),
   photo: [0, 1, 2, 3, 4, 5, 6].map((i) => `var(--p${i})`),
 };
-const variables = ({ levels, photo, ...rest }) => 'svg{' + [
-  ...Object.entries(rest), ...levels.map((v, i) => [`l${i}`, v]), ...ramp(photo, 7).map((v, i) => [`p${i}`, v]),
+const variables = ({ levels, sides, photo, ...rest }) => 'svg{' + [
+  ...Object.entries(rest), ...levels.map((v, i) => [`l${i}`, v]), ...sides.map((v, i) => [`s${i}`, v]), ...ramp(photo, 7).map((v, i) => [`p${i}`, v]),
 ].map(([name, value]) => `--${name}:${value}`).join(';') + '}';
 
 const LOOP = 14; // seconds
 const CSS = `${variables(THEMES.light)}@media (prefers-color-scheme:dark){${variables(THEMES.dark)}}
-.pop,.flip,.drop,.lit{transform-box:fill-box;transform-origin:center}
+.pop,.flip,.drop,.lit,.grow{transform-box:fill-box;transform-origin:center}
+.grow{transform-origin:bottom}
 .early,.sweep,.pulse{opacity:0}
 @media (prefers-reduced-motion:no-preference){
-.pop,.flip,.drop,.lit,.fade,.early,.sweep,.pulse{animation:${LOOP}s ease-in-out infinite}
+.pop,.flip,.drop,.lit,.grow,.fade,.early,.sweep,.pulse{animation:${LOOP}s ease-in-out infinite}
 }`;
 
 // How things appear: [percent of the loop after their start, style]. They leave with the same move played backwards,
@@ -47,6 +51,7 @@ const MOVES = {
   flip: [[0, 'opacity:0;transform:scaleX(0)'], [4, 'opacity:1;transform:none']],
   drop: [[0, 'opacity:0;transform:translateY(-70px)'], [3, 'opacity:1;transform:none'], [4, 'opacity:1;transform:translateY(-4px)'], [5, 'opacity:1;transform:none']],
   lit: [[0, 'opacity:0;transform:scale(0)'], [1.5, 'opacity:1;transform:scale(1.7)'], [4, 'opacity:1;transform:none']],
+  grow: [[0, 'opacity:0;transform:scaleY(0)'], [3.5, 'opacity:1;transform:scaleY(1.12)'], [5, 'opacity:1;transform:none']],
   fade: [[0, 'opacity:0'], [4, 'opacity:1']],
   early: [[0, 'opacity:0'], [2.5, 'opacity:1'], [13, 'opacity:1'], [17, 'opacity:0']],
   pulse: [[0, 'opacity:0'], [0.5, 'opacity:1'], [2, 'opacity:0']],
@@ -594,29 +599,49 @@ function streakFacts({ calendar: { days, total } }) {
   };
 }
 
+// The year seen from above: weeks run to the right and away, the days of a week come towards you.
+const WEEK = [21, -4.5];
+const DAY = [10, 9.5];
+const TALLEST = 105;
+
 function streak(data) {
-  const c = new Card(1280, 270);
+  const c = new Card(1280, 512);
   const { days } = data.calendar;
   const { longest, list } = streakFacts(data);
   c.heading('Last 12 months', data);
+  c.text(32, 78, 'One block a day. The taller, the more contributions.', { size: 16, fill: c.muted });
   const offset = new Date(`${days[0].date}T00:00:00Z`).getUTCDay();
-  const spot = (i) => [32 + Math.floor((i + offset) / 7) * 16, 110 + ((i + offset) % 7) * 16, 13];
-  days.forEach((d, i) => {
-    const [x, y] = spot(i);
-    c.square(x, y, 13, c.levels[d.level], 'pop', ((x - 32) / 16) * 0.018 + ((y - 110) / 16) * 0.02);
-    if (d.date.endsWith('-01')) c.text(x, 98, day(d.date, { day: undefined }), { size: 14, fill: c.muted });
-  });
-  if (longest) {
-    const length = longest.end - longest.start + 1;
-    for (let i = longest.start; i <= longest.end; i++)
-      c.square(...spot(i), c.levels[4], 'lit', 1.4 + (i - longest.start) * Math.min(0.12, 1.5 / length), ` stroke="${c.ink}" stroke-width="2"`);
+  const at = (week, weekday) => [32 + week * WEEK[0] + weekday * DAY[0], 400 + week * WEEK[1] + weekday * DAY[1]];
+  const [w, d] = [WEEK, DAY].map((side) => side.map((n) => r(n * 0.86))); // the rest is the gap between days
+  const top = (x, y) => `M${r(x)} ${r(y)}l${w} ${d} ${-w[0]} ${-w[1]}z`;
+  const cells = days.map((entry, i) => ({ ...entry, i, week: Math.floor((i + offset) / 7), weekday: (i + offset) % 7 }));
+  for (const { date, week, weekday } of cells) {
+    c.body += `<path ${c.anim('pop', week * 0.018 + weekday * 0.02)} fill="${c.levels[0]}" d="${top(...at(week, weekday))}"/>`;
+    if (date.endsWith('-01')) {
+      const [x, y] = at(week, 7);
+      c.text(x, y + 18, day(date, { day: undefined }), { size: 14, fill: c.muted, delay: week * 0.018 });
+    }
+  }
+  const most = Math.max(...days.map(({ count }) => count));
+  const blocks = cells.filter(({ count }) => count).sort((a, b) => b.week - a.week || a.weekday - b.weekday); // far to near, so near ones cover far ones
+  for (const { i, count, level, week, weekday } of blocks) {
+    const h = r(Math.max(4, (count / most) * TALLEST));
+    const [x, ground] = at(week, weekday);
+    const y = ground - h;
+    c.body += `<g ${c.anim('grow', 0.4 + week * 0.02 + weekday * 0.02)}><path fill="${c.levels[level]}" d="M${r(x)} ${r(y)}l${w} ${d}v${h}l${-w[0]} ${-w[1]} ${-d[0]} ${-d[1]}z"/>`
+      + `<path fill="${c.sides[level - 1]}" fill-opacity=".5" d="M${r(x + d[0])} ${r(y + d[1])}l${w}v${h}l${-w[0]} ${-w[1]}z"/>`
+      + `<path fill="${c.sides[level - 1]}" d="M${r(x)} ${r(y)}l${d}v${h}l${-d[0]} ${-d[1]}z"/></g>`;
+    if (longest && i >= longest.start && i <= longest.end) {
+      const delay = 1.7 + (i - longest.start) * Math.min(0.1, 1.2 / (longest.end - longest.start + 1));
+      c.body += `<path ${c.anim('lit', delay)} fill="${c.levels[4]}" stroke="${c.ink}" stroke-width="1.5" stroke-linejoin="round" d="${top(x, y)}"/>`;
+    }
   }
   list.forEach(({ value, label, dates }, i) => {
-    const y = (data.sample ? 92 : 72) + i * 66;
+    const x = [350, 648, 952][i];
     const delay = 0.4 + i * 0.4;
-    c.text(936, y, value, { size: 28, bold: true, delay });
-    c.text(936 + textWidth(value, 28) + 12, y, label, { delay });
-    c.text(936, y + 24, dates, { size: 16, fill: c.muted, delay });
+    c.text(x, 464, value, { size: 28, bold: true, delay });
+    c.text(x + textWidth(value, 28) + 12, 464, label, { delay });
+    c.text(x, 488, dates, { size: 16, fill: c.muted, delay });
   });
   return c;
 }
