@@ -9,13 +9,13 @@ const here = (path) => new URL(path, import.meta.url);
 
 const THEMES = {
   light: {
-    card: '#FFF5EE', border: '#F3D5C5', ink: '#24100A', muted: '#80604F',
+    card: '#FFF5EE', border: '#F3D5C5', ink: '#24100A', muted: '#80604F', on: '#1A0A05',
     levels: ['#F5E4DA', '#FFCBB0', '#FF9466', '#F4511E', '#C22A08'],
     sides: ['#FF9466', '#F4511E', '#C22A08', '#7F1804'], // of a 3D block with level 1 to 4
     photo: ['#C22A08', '#F4511E', '#FF9466', '#FFCBB0'], // dark parts of the photo to light parts
   },
   dark: {
-    card: '#150B07', border: '#331E15', ink: '#FFF5EE', muted: '#AE9285',
+    card: '#150B07', border: '#331E15', ink: '#FFF5EE', muted: '#AE9285', on: '#1A0A05',
     levels: ['#26140D', '#6A1A0C', '#B82E0E', '#F4511E', '#FF8A5C'],
     sides: ['#3A0F07', '#6A1A0C', '#A3260B', '#E0410F'],
     photo: ['#47120A', '#B82E0E', '#F4511E', '#FF8A5C', '#FFD0B8'],
@@ -25,7 +25,7 @@ const THEMES = {
 // Each SVG holds both palettes as CSS variables. A browser gives an SVG image the colour scheme of the page
 // around it, so cards follow GitHub's own light/dark setting, also when it differs from the device.
 const PALETTE = {
-  ...Object.fromEntries(['card', 'border', 'ink', 'muted'].map((name) => [name, `var(--${name})`])),
+  ...Object.fromEntries(['card', 'border', 'ink', 'muted', 'on'].map((name) => [name, `var(--${name})`])),
   levels: [0, 1, 2, 3, 4].map((i) => `var(--l${i})`),
   sides: [0, 1, 2, 3].map((i) => `var(--s${i})`),
   photo: [0, 1, 2, 3, 4, 5, 6].map((i) => `var(--p${i})`),
@@ -36,12 +36,21 @@ const variables = ({ levels, sides, photo, ...rest }) => 'svg{' + [
 
 const LOOP = 14; // seconds
 const CSS = `${variables(THEMES.light)}@media (prefers-color-scheme:dark){${variables(THEMES.dark)}}
-.pop,.flip,.drop,.lit,.grow{transform-box:fill-box;transform-origin:center}
-.grow{transform-origin:bottom}
-.early,.sweep,.pulse{opacity:0}
+.pop,.flip,.lit,.grow,.lock,.wipe{transform-box:fill-box;transform-origin:center}
+.grow{transform-origin:bottom}.wipe{transform-origin:left}
+.early,.pulse,.scan,.run,.ghostA,.ghostB{opacity:0}
 @media (prefers-reduced-motion:no-preference){
-.pop,.flip,.drop,.lit,.grow,.fade,.early,.sweep,.pulse{animation:${LOOP}s ease-in-out infinite}
+.pop,.flip,.lit,.grow,.lock,.wipe,.fade,.early,.pulse,.scan,.run{animation:${LOOP}s ease-in-out infinite}
+${['A', 'B'].map((side, i) => glitch(side, i ? -1 : 1)).join('\n')}
 }`;
+
+// Twice per loop, for a third of a second: slices jump sideways and the name gets two shadows.
+function glitch(side, way) {
+  const jumps = (still, jump) => [34, 58].map((at) => `${at}%{${jump(14 * way)}}${at + 0.8}%{${jump(-8 * way)}}${at + 1.6}%{${jump(5 * way)}}${at + 2.4}%{${still}}`).join('');
+  return `@keyframes slip${side}{0%,100%{transform:none}${jumps('transform:none', (x) => `transform:translateX(${x}px)`)}}`
+    + `@keyframes ghost${side}{0%,100%{opacity:0}${jumps('opacity:0', (x) => `opacity:.8;transform:translate(${x}px,${way * 3}px)`)}}`
+    + `.slip${side}{animation:slip${side} ${LOOP}s step-end infinite}.ghost${side}{animation:ghost${side} ${LOOP}s step-end infinite}`;
+}
 
 // How things appear: [percent of the loop after their start, style]. They leave with the same move played backwards,
 // last in, first out, from 76% to 96% of the loop. Starts are part of the keyframes, not an animation-delay: with
@@ -49,15 +58,17 @@ const CSS = `${variables(THEMES.light)}@media (prefers-color-scheme:dark){${vari
 const MOVES = {
   pop: [[0, 'opacity:0;transform:scale(0)'], [2.5, 'opacity:1;transform:scale(1.15)'], [4, 'opacity:1;transform:none']],
   flip: [[0, 'opacity:0;transform:scaleX(0)'], [4, 'opacity:1;transform:none']],
-  drop: [[0, 'opacity:0;transform:translateY(-70px)'], [3, 'opacity:1;transform:none'], [4, 'opacity:1;transform:translateY(-4px)'], [5, 'opacity:1;transform:none']],
+  wipe: [[0, 'opacity:0;transform:scaleX(0)'], [3, 'opacity:1;transform:none']],
+  lock: [[0, 'opacity:0;transform:scale(1.3)'], [3, 'opacity:1;transform:none']],
   lit: [[0, 'opacity:0;transform:scale(0)'], [1.5, 'opacity:1;transform:scale(1.7)'], [4, 'opacity:1;transform:none']],
   grow: [[0, 'opacity:0;transform:scaleY(0)'], [3.5, 'opacity:1;transform:scaleY(1.12)'], [5, 'opacity:1;transform:none']],
   fade: [[0, 'opacity:0'], [4, 'opacity:1']],
   early: [[0, 'opacity:0'], [2.5, 'opacity:1'], [13, 'opacity:1'], [17, 'opacity:0']],
   pulse: [[0, 'opacity:0'], [0.5, 'opacity:1'], [2, 'opacity:0']],
-  sweep: [[24, 'opacity:0;transform:none'], [26, 'opacity:1'], [40, 'opacity:1'], [42, 'opacity:0;transform:translateX(1100px)']],
+  scan: [[24, 'opacity:0;transform:none'], [25, 'opacity:1'], [32, 'opacity:1'], [33, 'opacity:0;transform:translateY(356px)']],
+  run: [[0, 'opacity:0;stroke-dashoffset:100'], [1, 'opacity:1'], [17, 'opacity:1'], [18, 'opacity:0;stroke-dashoffset:0']],
 };
-const leavesByItself = (kind) => MOVES[kind].at(-1)[1].startsWith('opacity:0'); // "early", "pulse" and "sweep"
+const leavesByItself = (kind) => MOVES[kind].at(-1)[1].startsWith('opacity:0'); // "early", "pulse", "scan" and "run"
 function keyframes(kind, step, lastStep) {
   const frames = MOVES[kind].map(([percent, style]) => [[percent + (step * 2) / LOOP], style]);
   const [first, end] = [frames[0], frames.at(-1)];
@@ -202,6 +213,7 @@ function pixelName(name) {
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const r = (n) => +n.toFixed(2);
+const plate = (x, y, w, h, cut) => `M${r(x)} ${r(y)}h${r(w - cut)}l${r(cut)} ${r(cut)}v${r(h - cut)}h${r(cut - w)}l${r(-cut)} ${r(-cut)}z`; // two corners cut off
 const textWidth = (s, size) => [...s].length * size * 0.6; // JetBrains Mono: every letter is 0.6em wide
 
 function fit(s, size, width) {
@@ -245,7 +257,20 @@ class Card {
   }
 
   square(x, y, size, fill, kind = 'pop', delay = Math.round((x / this.w) * 6) / 10, extra = '') {
-    this.body += `<rect ${this.anim(kind, delay)} x="${r(x)}" y="${r(y)}" width="${r(size)}" height="${r(size)}" rx="${r(size * 0.2)}" fill="${fill}"${extra}/>`;
+    this.body += `<rect ${this.anim(kind, delay)} x="${r(x)}" y="${r(y)}" width="${r(size)}" height="${r(size)}" fill="${fill}"${extra}/>`;
+  }
+
+  plate(x, y, w, h, fill, cut = 12) {
+    this.body += `<path fill="${fill}" d="${plate(x, y, w, h, cut)}"/>`;
+  }
+
+  brackets(x, y, w, h, arm, delay) {
+    this.body += `<path ${this.anim('lock', delay)} fill="none" stroke="${this.levels[3]}" stroke-width="4" d="M${x} ${y + arm}V${y}h${arm}M${x + w - arm} ${y}h${arm}v${arm}M${x + w} ${y + h - arm}v${arm}h${-arm}M${x + arm} ${y + h}h${-arm}v${-arm}"/>`;
+  }
+
+  chevrons(x, y, delay) { // three small arrows: this card opens a link
+    for (let n = 0; n < 3; n++) for (const [dx, dy] of [[0, 0], [5, 5], [10, 10], [5, 15], [0, 20]])
+      this.square(x + n * 14 + dx * 0.8, y + dy, 5, this.levels[2 + n], 'pop', delay + n * 0.15);
   }
 
   text(x, y, s, { size = 18, fill = this.ink, bold = false, anchor, delay = 0 } = {}) {
@@ -253,29 +278,39 @@ class Card {
     this.body += `<text ${this.anim('fade', delay)} x="${r(x)}" y="${r(y)}" font-size="${size}" fill="${fill}"${bold ? ' font-weight="700"' : ''}${anchor ? ` text-anchor="${anchor}"` : ''}>${esc(s)}</text>`;
   }
 
-  heading(s, data) {
-    this.text(32, 48, s, { size: 22, bold: true });
+  heading(number, s, data) {
+    const w = 66 + textWidth(s, 20) + 36;
+    this.body += `<g class="slipA"><g ${this.anim('wipe')}><path fill="${this.levels[3]}" d="M1 1H${r(w)}l-22 42H1z"/>`;
+    this.text(20, 29, number, { size: 20, fill: this.on });
+    this.text(58, 29, s, { size: 20, bold: true, fill: this.on });
+    this.body += '</g></g>';
+    for (let i = 0; i < 3; i++) this.body += `<path ${this.anim('pop', 0.15 + i * 0.06)} fill="${this.levels[2 - i]}" d="M${r(w + 6 + i * 16)} 1h9l-22 42h-9z"/>`;
     if (data?.sample) {
-      this.body += `<rect ${this.anim('fade')} x="${this.w - 164}" y="26" width="132" height="30" rx="6" fill="none" stroke="${this.muted}"/>`;
-      this.text(this.w - 98, 46, 'Sample data', { size: 15, fill: this.muted, anchor: 'middle' });
+      this.body += `<rect ${this.anim('fade')} x="${this.w - 170}" y="8" width="132" height="28" fill="none" stroke="${this.muted}"/>`;
+      this.text(this.w - 104, 27, 'Sample data', { size: 15, fill: this.muted, anchor: 'middle' });
     }
   }
 
-  icon(name, x, y, size) {
+  icon(name, x, y, size, fill = this.ink) {
     const found = simpleIcons['si' + name[0].toUpperCase() + name.slice(1)];
     const lines = LINE_ICONS[name] ?? LINE_ICONS.fallback;
     this.body += `<g transform="translate(${r(x)} ${r(y)}) scale(${r(size / 24)})">${found
-      ? `<path fill="${this.ink}" d="${found.path}"/>`
-      : `<path fill="none" stroke="${this.ink}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="${lines}"/>`}</g>`;
+      ? `<path fill="${fill}" d="${found.path}"/>`
+      : `<path fill="none" stroke="${fill}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="${lines}"/>`}</g>`;
   }
 
   async svg(label) {
+    const { w, h } = this;
+    const cut = r(Math.min(28, h * 0.2));
+    const frame = plate(1, 1, w - 2, h - 2, cut);
+    this.body += `<path ${this.anim('fade')} fill="none" stroke="${this.levels[3]}" stroke-width="5" d="M${w - 1 - cut} 1l${cut} ${cut}M${1 + cut} ${h - 1}l${-cut} ${-cut}"/>`
+      + `<path ${this.anim('run')} fill="none" stroke="${this.levels[4]}" stroke-width="4" pathLength="100" stroke-dasharray="8 92" d="${frame}"/>`;
     const fonts = await Promise.all([400, 700].filter((w) => this.chars[w]).map((w) => font(w, this.chars[w])));
     const moves = [...this.moves].map((m) => m.split(' ')).sort(([a, i], [b, j]) => a.localeCompare(b) || i - j);
     const lastStep = Math.max(...moves.filter(([kind]) => !leavesByItself(kind)).map(([, step]) => step));
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.w} ${this.h}" width="${this.w}" height="${this.h}" role="img" aria-label="${esc(label)}">`
       + `<style>${fonts.join('')}text{font-family:JB,ui-monospace,monospace}${CSS}\n@media (prefers-reduced-motion:no-preference){${moves.map((m) => keyframes(...m, lastStep)).join('')}}</style>`
-      + `<rect x="1" y="1" width="${this.w - 2}" height="${this.h - 2}" rx="14" fill="${this.card}" stroke="${this.border}" stroke-width="2"/>${this.body}</svg>\n`;
+      + `<path fill="${this.card}" stroke="${this.border}" stroke-width="2" d="${frame}"/>${this.body}</svg>\n`;
   }
 }
 
@@ -291,81 +326,92 @@ const LINE_ICONS = {
 // ---------- cards ----------
 
 function header(config, cells) {
-  const c = new Card(1280, 420);
-  cells.forEach((shade, i) => {
-    const x = i % N;
-    const y = Math.floor(i / N);
-    c.square(36 + x * 9, 30 + y * 9, 7.6, shade === null ? c.levels[0] : c.photo[shade], 'pop', (x + y) * 0.022);
-  });
+  const c = new Card(1280, 480);
+  c.heading('01', 'PROFILE');
+  c.text(1236, 29, `@${config.username}`, { fill: c.muted, anchor: 'end' });
+
+  // Only the face, like a hologram, in slices that slip during a glitch.
+  for (let top = 0; top < N; top += 5) {
+    c.body += `<g class="${['slipA', 'slipB', 'still'][(top / 5) % 3]}">`;
+    for (let i = top * N; i < (top + 5) * N; i++) {
+      const [x, y] = [i % N, Math.floor(i / N)];
+      if (cells[i] !== null) c.square(56 + x * 9, 72 + y * 9, 7.6, c.photo[cells[i]], 'pop', (x + y) * 0.022);
+    }
+    c.body += '</g>';
+  }
+  c.brackets(40, 60, 392, 384, 44, 0.3);
+  c.body += `<rect ${c.anim('scan')} x="48" y="76" width="376" height="4" fill="${c.levels[4]}"/>`;
 
   const { on, cols: nameCols } = pixelName(config.name);
-  const left = 436;
+  const left = 476;
   const cols = Math.max(nameCols + 4, 27);
-  const pitch = 808 / cols;
-  const rows = Math.floor(270 / pitch);
+  const pitch = 772 / cols;
+  const rows = Math.floor(260 / pitch);
   const nameX = Math.floor((cols - nameCols) / 2);
   const nameY = Math.floor((rows - 7) / 2);
-  const size = pitch * 0.84;
+  const size = r(pitch * 0.86);
   const rnd = random(26);
-  let clip = '';
+  let shape = '';
   const lit = [];
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const at = [left + x * pitch, 30 + y * pitch, size];
+    const at = [left + x * pitch, 72 + y * pitch, size];
     const delay = 0.2 + (x / cols) * 0.7 + y * 0.03;
     const start = Math.floor(rnd() * 5);
-    c.square(...at, c.levels[rnd() > 0.85 ? 1 : 0], 'pop', delay);
+    c.square(at[0] + size / 2 - 3, at[1] + size / 2 - 3, 6, c.levels[rnd() > 0.85 ? 2 : 1], 'pop', delay);
     if (start > 1) c.square(...at, c.levels[start], 'early', delay);
     if (!on.has(`${x - nameX},${y - nameY}`)) continue;
     lit.push([...at, c.levels[rnd() > 0.7 ? 4 : 3], 'pop', 1.5 + ((x - nameX) / nameCols) * 1.1]);
-    clip += `<rect x="${r(at[0])}" y="${r(at[1])}" width="${r(size)}" height="${r(size)}" rx="${r(size * 0.2)}"/>`;
+    shape += `M${r(at[0])} ${r(at[1])}h${size}v${size}h${-size}z`;
   }
+  c.body += `<path class="ghostA" fill="${c.levels[1]}" d="${shape}"/><path class="ghostB" fill="${c.levels[2]}" d="${shape}"/>`;
   lit.forEach((args) => c.square(...args));
-  c.body += `<clipPath id="name">${clip}</clipPath><linearGradient id="light"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`
-    + `<g clip-path="url(#name)"><rect ${c.anim('sweep')} x="${left - 220}" y="30" width="220" height="270" fill="url(#light)"/></g>`;
 
-  c.text(left, 346, fit(config.role, 24, 808), { size: 24, bold: true, delay: 1.6 });
-  c.square(left, 366, 14, c.levels[3], 'pop', 1.8);
-  c.text(left + 26, 380, fit(config.location, 20, 780), { size: 20, fill: c.muted, delay: 1.8 });
+  c.text(left, 370, fit(config.role, 24, 772), { size: 24, bold: true, delay: 1.6 });
+  [['BASE', config.location, 456], ['GITHUB ID', String(config.githubId), 300]].forEach(([label, value, w], i) => {
+    const x = left + i * 472;
+    c.body += `<g ${c.anim('wipe', 1.8 + i * 0.2)}>`;
+    c.plate(x, 390, w, 58, c.levels[0]);
+    c.text(x + 16, 412, label, { size: 14, bold: true, fill: c.levels[4] });
+    c.text(x + 16, 436, fit(value, 18, w - 32));
+    c.body += '</g>';
+  });
   return c;
 }
 
+const HALF = 392; // height of the two text cards that share a row
+
 function intro(config) {
-  const c = new Card(1280, 146);
-  c.text(32, 48, '$ whoami', { size: 20, bold: true });
+  const c = new Card(630, HALF);
+  c.heading('02', '$ whoami');
   let typed = 0; // word by word, like someone typing
   let x = 32;
-  const lines = wrap(config.intro, 20, 1216, 2);
+  const lines = wrap(config.intro, 25, 566, 5);
   lines.forEach((line, i) => {
     x = 32;
     for (const word of line.split(' ')) {
-      c.text(x, 86 + i * 32, word, { size: 20, delay: 0.3 + typed++ * 0.08 });
-      x += textWidth(word + ' ', 20);
+      c.text(x, 112 + i * 50, word, { size: 25, delay: 0.3 + typed++ * 0.08 });
+      x += textWidth(word + ' ', 25);
     }
   });
-  c.square(x, 70 + (lines.length - 1) * 32, 18, c.levels[3], 'lit', 0.3 + typed * 0.08);
+  c.square(x, 92 + (lines.length - 1) * 50, 22, c.levels[3], 'lit', 0.3 + typed * 0.08);
   return c;
 }
 
 function about({ about: commits }) {
-  const top = 100;
-  const pitch = 56;
-  const c = new Card(1280, top + (commits.length - 1) * pitch + 44);
-  const when = (y) => 0.3 + ((y - top) / pitch) * 0.45;
-  c.heading('$ git log --graph');
-  for (let y = top + 16; y < top + (commits.length - 1) * pitch - 8; y += 10)
-    if ((y - top) % pitch > 10 && (y - top) % pitch < pitch - 10) c.square(41, y - 3, 6, c.levels[2], 'pop', when(y));
+  const c = new Card(630, HALF);
+  c.heading('03', '$ git log --graph');
+  let y = 92;
   commits.forEach(({ message, date }, i) => {
-    const y = top + i * pitch;
-    const delay = when(y);
-    c.square(35, y - 9, 18, c.levels[i ? 3 : 4], 'pop', delay);
-    c.text(76, y + 7, createHash('sha1').update(message).digest('hex').slice(0, 7), { size: 20, fill: c.levels[4], delay });
-    let x = 176;
-    if (!i) {
-      c.text(x, y + 7, '(HEAD -> main)', { size: 20, bold: true, fill: c.levels[4], delay });
-      x += 14 * 12 + 16;
-    }
-    c.text(x, y + 7, fit(message, 20, 1248 - textWidth(date, 20) - 24 - x), { size: 20, delay });
-    c.text(1248, y + 7, date, { size: 20, fill: c.muted, anchor: 'end', delay });
+    const delay = 0.3 + i * 0.45;
+    const lines = wrap(message, 17, 522, 2);
+    const next = y + 36 + lines.length * 24;
+    c.square(32, y - 14, 18, c.levels[i ? 3 : 4], 'pop', delay);
+    if (i < commits.length - 1) for (let dot = y + 11; dot < next - 18; dot += 10) c.square(38, dot, 6, c.levels[2], 'pop', delay + (dot - y) * 0.006);
+    c.text(76, y, createHash('sha1').update(message).digest('hex').slice(0, 7), { size: 17, fill: c.levels[4], delay });
+    if (!i) c.text(160, y, '(HEAD -> main)', { size: 17, bold: true, fill: c.levels[4], delay });
+    c.text(598, y, date, { size: 17, fill: c.muted, anchor: 'end', delay });
+    lines.forEach((line, n) => c.text(76, y + 25 + n * 24, line, { size: 17, delay }));
+    y = next;
   });
   return c;
 }
@@ -373,13 +419,16 @@ function about({ about: commits }) {
 function stack({ stack: tools }) {
   const rows = Math.ceil(tools.length / 8);
   const c = new Card(1280, 76 + rows * 154 + 16);
-  c.heading('Stack');
+  c.heading('04', 'STACK');
   tools.forEach(({ name, icon }, i) => {
     const x = 32 + (i % 8) * 154;
     const y = 76 + Math.floor(i / 8) * 154;
-    c.body += `<g ${c.anim('flip', 0.2 + i * 0.13)}><rect x="${x}" y="${y}" width="138" height="138" rx="12" fill="${c.levels[0]}"/>`;
-    c.icon(icon, x + 45, y + 28, 48);
-    c.text(x + 69, y + 112, fit(name, 16, 130), { size: 16, anchor: 'middle' });
+    c.body += `<g ${c.anim('flip', 0.2 + i * 0.13)}>`;
+    c.plate(x, y, 138, 138, c.levels[0], 20);
+    c.body += `<path fill="${c.levels[3]}" d="M${x + 118} ${y}l20 20h-8l-20-20zM${x} ${y + 118}l20 20h8l-28-28z"/>`;
+    c.text(x + 12, y + 24, String(i + 1).padStart(2, '0'), { size: 14, fill: c.muted });
+    c.icon(icon, x + 45, y + 34, 48);
+    c.text(x + 69, y + 114, fit(name, 16, 130), { size: 16, anchor: 'middle' });
     c.body += '</g>';
   });
   return c;
@@ -417,7 +466,8 @@ function architecture(c, { clients, api, modules, shared, database, workers }) {
   const names = Object.keys(modules);
   const paths = {};
   const bar = (x, y, w, name, about, delay) => {
-    c.body += `<g ${c.anim('pop', delay)}><rect x="${x}" y="${y}" width="${w}" height="44" rx="10" fill="${c.levels[1]}"/>`;
+    c.body += `<g ${c.anim('wipe', delay)}>`;
+    c.plate(x, y, w, 44, c.levels[1], 14);
     c.text(x + 16, y + 28, name, { bold: true });
     c.text(x + w - 16, y + 28, about, { size: 15, anchor: 'end' });
     c.body += '</g>';
@@ -426,7 +476,8 @@ function architecture(c, { clients, api, modules, shared, database, workers }) {
   c.text(32, 100, 'Next.js', { fill: c.muted, delay: 0.1 });
   clients.forEach((name, i) => {
     const x = 640 + (i - (clients.length - 1) / 2) * 280;
-    c.body += `<g ${c.anim('pop', 0.1 + i * 0.1)}><rect x="${x - 100}" y="74" width="200" height="40" rx="10" fill="${c.levels[0]}"/>`;
+    c.body += `<g ${c.anim('pop', 0.1 + i * 0.1)}>`;
+    c.plate(x - 100, 74, 200, 40, c.levels[0]);
     c.text(x, 100, name, { bold: true, anchor: 'middle' });
     c.body += '</g>';
     paths[name] = arrow(c, [[x, 122], [x, 148]], 0.3 + i * 0.1);
@@ -438,8 +489,8 @@ function architecture(c, { clients, api, modules, shared, database, workers }) {
     const { about, calls } = modules[name];
     const delay = 0.8 + i * 0.1;
     paths[name] = arrow(c, [[x + 93, 208], [x + 93, 234]], delay - 0.1);
-    c.body += `<g ${c.anim('pop', delay)}><rect x="${x}" y="242" width="186" height="126" rx="10" fill="${c.levels[0]}"/>`
-      + `<path d="M${x} 280v-28a10 10 0 0 1 10-10h166a10 10 0 0 1 10 10v28z" fill="${c.levels[2]}"/>`;
+    c.body += `<g ${c.anim('pop', delay)}><path fill="${c.levels[2]}" d="M${x} 242h170l16 16v22h-186z"/>`
+      + `<path fill="${c.levels[0]}" d="M${x} 280h186v88h-170l-16-16z"/>`;
     c.text(x + 93, 268, name, { bold: true, anchor: 'middle' });
     wrap(about, 15, 160, 2).forEach((line, n) => c.text(x + 93, 304 + n * 21, line, { size: 15, anchor: 'middle' }));
     c.square(x + 48, 343, 11, c.levels[3]);
@@ -478,21 +529,21 @@ function architecture(c, { clients, api, modules, shared, database, workers }) {
 function featured(card) {
   const { name, summary, race, tests } = card;
   const c = new Card(1280, 736);
-  c.heading(name);
-  c.text(1248, 48, summary, { fill: c.muted, anchor: 'end' });
+  c.heading('05', name.toUpperCase());
+  c.text(1236, 29, summary, { fill: c.muted, anchor: 'end' });
   architecture(c, card);
 
   c.text(32, 640, `${race.requests} requests at once, ${race.stock} items left`, { bold: true, delay: 0.5 });
   const pitch = 388 / race.requests;
   for (let i = 0; i < race.requests; i++) {
-    c.square(32 + i * pitch, 654, pitch - 5, c.levels[0]);
+    c.square(32 + i * pitch + pitch / 2 - 6, 654 + pitch / 2 - 6, 6, c.levels[1]);
     c.square(32 + i * pitch, 654, pitch - 5, c.levels[i < race.stock ? 3 : 2], i < race.stock ? 'pop' : 'early', 0.7 + i * 0.05); // refused ones light up, then go out
   }
   c.text(32, 706, `${race.stock} succeed`, { size: 16, delay: 2.6 });
   c.text(415, 706, `${race.requests - race.stock} refused, out of stock`, { size: 16, fill: c.muted, anchor: 'end', delay: 2.6 });
 
   const total = String(tests.unit + tests.endToEnd);
-  c.text(470, 676, total, { size: 44, bold: true, delay: 1 });
+  c.text(470, 676, total, { size: 44, bold: true, fill: c.levels[3], delay: 1 });
   c.text(470 + textWidth(total, 44) + 16, 676, 'backend tests', { bold: true, delay: 1 });
   c.text(470, 706, `${tests.unit} unit and integration, ${tests.endToEnd} end-to-end`, { size: 16, fill: c.muted, delay: 1.2 });
 
@@ -514,30 +565,34 @@ const SCENES = {
 };
 
 function decisions({ decisions: list, missing }) {
-  const c = new Card(1280, 154 + list.length * 214);
-  c.heading('Design decisions');
-  c.text(1248, 48, 'what each choice solves, and what it costs', { fill: c.muted, anchor: 'end' });
+  const parts = [['PROBLEM', 'problem'], ['DECISION', 'decision'], ['COST', 'cost']];
+  const w = (1216 - (list.length - 1) * 32) / list.length;
+  const pitch = w / 8;
+  const texts = list.map((d) => parts.map(([, key]) => wrap(d[key], 17, w, 6)));
+  const heights = parts.map((_, p) => Math.max(...texts.map((t) => t[p].length)) * 24 + 40); // the same parts line up across the columns
+  const words = 76 + pitch * 5 + 28;
+  const c = new Card(1280, Math.ceil(words + 66 + heights.reduce((sum, h) => sum + h, 0) + 40));
+  c.heading('06', 'DESIGN DECISIONS');
+  c.text(1236, 29, 'what each choice solves, and what it costs', { fill: c.muted, anchor: 'end' });
   list.forEach((d, i) => {
-    const top = 84 + i * 214;
+    const left = 32 + i * (w + 32);
     const start = 0.2 + i * 0.5;
-    for (let n = 0; n < 40; n++) c.square(32 + (n % 8) * 34, top + Math.floor(n / 8) * 34, 29, c.levels[0]);
-    for (const [x, y, level, animation, step] of SCENES[d.scene]) c.square(32 + x * 34, top + y * 34, 29, c.levels[level], animation, start + step * 0.1);
-    c.text(344, top + 18, d.title, { size: 20, bold: true, delay: start });
-    let y = top + 50;
-    for (const [label, text] of [['Problem', d.problem], ['Decision', d.decision], ['Cost', d.cost]]) {
-      c.text(344, y, label, { fill: c.muted, delay: start + 0.2 });
-      for (const line of wrap(text, 18, 796, 2)) {
-        c.text(452, y, line, { delay: start + 0.2 });
-        y += 26;
-      }
-      y += 4;
-    }
+    const cell = (x, y, level, animation, delay) => c.square(left + x * pitch, 76 + y * pitch, pitch - 6, c.levels[level], animation, delay);
+    for (let n = 0; n < 40; n++) cell(n % 8, Math.floor(n / 8), 0, 'pop', start + (n % 8) * 0.03);
+    for (const [x, y, level, animation, step] of SCENES[d.scene]) cell(x, y, level, animation, start + step * 0.1);
+    wrap(d.title, 20, w, 2).forEach((line, n) => c.text(left, words + n * 27, line, { size: 20, bold: true, delay: start }));
+    let y = words + 66;
+    parts.forEach(([label], p) => {
+      c.text(left, y, label, { size: 14, bold: true, fill: c.levels[4], delay: start + 0.2 + p * 0.1 });
+      texts[i][p].forEach((line, n) => c.text(left, y + 24 + n * 24, line, { size: 17, delay: start + 0.2 + p * 0.1 }));
+      y += heights[p];
+    });
   });
-  const bottom = c.h - 30;
-  c.text(32, bottom, 'Still missing', { bold: true, delay: 1.8 });
+  const bottom = c.h - 28;
+  c.text(48, bottom, 'STILL MISSING', { size: 16, bold: true, fill: c.levels[4], delay: 1.8 });
   let x = 204;
   missing.forEach((name, i) => {
-    c.square(x, bottom - 17, 20, c.levels[0], 'pop', 1.9 + i * 0.15, ` stroke="${c.muted}" stroke-dasharray="4 3"`);
+    c.square(x, bottom - 17, 20, 'none', 'pop', 1.9 + i * 0.15, ` stroke="${c.muted}" stroke-width="2" stroke-dasharray="4 3"`);
     c.text(x + 30, bottom, name, { fill: c.muted, delay: 1.9 + i * 0.15 });
     x += 30 + textWidth(name, 18) + 32;
   });
@@ -548,24 +603,24 @@ const statList = (d) => [['commits', d.commits], ['PRs', d.pullRequests], ['issu
 
 function stats(data) {
   const c = new Card(630, 400);
-  c.heading('Stats', data);
-  c.text(114, 48, 'log scale', { size: 15, fill: c.muted });
+  c.heading('07', 'STATS', data);
+  c.text(228, 29, 'log scale', { size: 15, fill: c.muted });
   const list = statList(data);
   const scale = Math.log(Math.max(...list.map(([, n]) => n))) || 1;
   list.forEach(([label, n], i) => {
-    const middle = 32 + (i + 0.5) * (566 / list.length);
-    const rows = n > 0 ? Math.round(1 + (Math.log(n) / scale) * 7) : 1;
-    for (let row = 0; row < rows; row++) for (let x = 0; x < 3; x++)
-      c.square(middle - 37 + x * 26, 318 - row * 26, 22, c.levels[n > 0 ? 1 + Math.floor(row / 2) : 0], 'drop', 0.2 + i * 0.15 + row * 0.16 + x * 0.04);
-    c.text(middle, 318 - (rows - 1) * 26 - 14, n.toLocaleString('en-US'), { size: 22, bold: true, anchor: 'middle', delay: 0.4 + i * 0.15 + rows * 0.16 });
-    c.text(middle, 370, label, { size: 18, fill: c.muted, anchor: 'middle' });
+    const y = 80 + i * 60;
+    const on = n > 0 ? Math.round(1 + (Math.log(n) / scale) * 15) : 0;
+    c.text(32, y + 27, label, { fill: c.muted });
+    for (let k = 0; k < 16; k++) for (let row = 0; row < 2; row++) // empty cells stay small, so the bar itself stands out
+      c.square(...(k < on ? [130 + k * 22, y + row * 22, 18, c.levels[2 + Math.floor(k / 5.4)]] : [136 + k * 22, y + 6 + row * 22, 6, c.levels[1]]), 'pop', 0.2 + i * 0.15 + k * 0.08);
+    c.text(598, y + 30, n.toLocaleString('en-US'), { size: 26, bold: true, anchor: 'end', delay: 0.4 + i * 0.15 + on * 0.08 });
   });
   return c;
 }
 
 function languages(data) {
   const c = new Card(630, 400);
-  c.heading('Languages', data);
+  c.heading('08', 'LANGUAGES', data);
   const groups = languageSquares(data.languages);
   const squares = groups.flatMap((g) => Array(g.squares).fill(g.color ?? c.muted));
   for (let i = 0; i < 100; i++) // the thin outline keeps very dark language colours visible
@@ -605,13 +660,13 @@ const DAY = [10, 9.5];
 const TALLEST = 105;
 
 function streak(data) {
-  const c = new Card(1280, 512);
+  const c = new Card(1280, 542);
   const { days } = data.calendar;
   const { longest, list } = streakFacts(data);
-  c.heading('Last 12 months', data);
-  c.text(32, 78, 'One block a day. The taller, the more contributions.', { size: 16, fill: c.muted });
+  c.heading('09', 'LAST 12 MONTHS', data);
+  c.text(32, 82, 'One block a day. The taller, the more contributions.', { size: 16, fill: c.muted });
   const offset = new Date(`${days[0].date}T00:00:00Z`).getUTCDay();
-  const at = (week, weekday) => [32 + week * WEEK[0] + weekday * DAY[0], 400 + week * WEEK[1] + weekday * DAY[1]];
+  const at = (week, weekday) => [32 + week * WEEK[0] + weekday * DAY[0], 430 + week * WEEK[1] + weekday * DAY[1]];
   const [w, d] = [WEEK, DAY].map((side) => side.map((n) => r(n * 0.86))); // the rest is the gap between days
   const top = (x, y) => `M${r(x)} ${r(y)}l${w} ${d} ${-w[0]} ${-w[1]}z`;
   const cells = days.map((entry, i) => ({ ...entry, i, week: Math.floor((i + offset) / 7), weekday: (i + offset) % 7 }));
@@ -636,69 +691,80 @@ function streak(data) {
       c.body += `<path ${c.anim('lit', delay)} fill="${c.levels[4]}" stroke="${c.ink}" stroke-width="1.5" stroke-linejoin="round" d="${top(x, y)}"/>`;
     }
   }
+  const peak = cells.findLast(({ count }) => count && count === most);
+  if (peak) {
+    const [x, ground] = at(peak.week, peak.weekday);
+    const label = `PEAK ${most} · ${day(peak.date)}`;
+    const middle = x + (w[0] + d[0]) / 2;
+    for (let n = 0; n < 3; n++) c.square(middle - 2, ground - TALLEST - 10 - n * 8, 4, c.levels[4], 'pop', 2.4 - n * 0.05);
+    c.text(Math.min(middle, 1248 - textWidth(label, 16) / 2), ground - TALLEST - 36, label, { size: 16, bold: true, fill: c.levels[4], anchor: 'middle', delay: 2.4 });
+  }
   list.forEach(({ value, label, dates }, i) => {
     const x = [350, 648, 952][i];
     const delay = 0.4 + i * 0.4;
-    c.text(x, 464, value, { size: 28, bold: true, delay });
-    c.text(x + textWidth(value, 28) + 12, 464, label, { delay });
-    c.text(x, 488, dates, { size: 16, fill: c.muted, delay });
+    c.text(x, 494, value, { size: 28, bold: true, delay });
+    c.text(x + textWidth(value, 28) + 12, 494, label, { delay });
+    c.text(x, 518, dates, { size: 16, fill: c.muted, delay });
   });
   return c;
 }
 
 function projectsHeading() {
-  const c = new Card(1280, 80);
+  const c = new Card(1280, 45);
   const rnd = random(4);
-  c.heading('Projects');
-  for (let i = 0; i < 40; i++) c.square(176 + i * 26.9, 30, 22, c.levels[Math.floor(rnd() * 5)], 'pop', 0.1 + i * 0.03);
+  c.heading('10', 'PROJECTS');
+  for (let i = 0; i < 38; i++) c.body += `<path ${c.anim('pop', 0.3 + i * 0.03)} fill="${c.levels[Math.floor(rnd() * 5)]}" d="M${276 + i * 25.4} 11h14l-12 23h-14z"/>`;
   return c;
 }
 
 function project(p) {
-  const c = new Card(630, 220);
-  c.text(32, 54, fit(p.name, 24, 490), { size: 24, bold: true });
+  const c = new Card(630, 232);
+  c.body += `<path ${c.anim('wipe')} fill="${c.levels[3]}" d="M1 1h${r(textWidth(p.name, 24) + 44)}l-10 9H1z"/>`;
+  c.text(32, 58, fit(p.name, 24, 470), { size: 24, bold: true });
   // A small mirrored pattern made from the repo name, like GitHub's default avatars.
   const hash = createHash('sha1').update(p.name).digest();
   for (let i = 0; i < 25; i++) {
     const x = i % 5;
     const y = Math.floor(i / 5);
     const byte = hash[y * 3 + Math.min(x, 4 - x)];
-    c.square(534 + x * 13, 30 + y * 13, 11, c.levels[byte % 2 ? 2 + (byte % 3) : 0], 'pop', 0.2 + (x + y) * 0.12);
+    c.square(526 + x * 13, 42 + y * 13, 11, c.levels[byte % 2 ? 2 + (byte % 3) : 0], 'pop', 0.2 + (x + y) * 0.12);
   }
-  wrap(p.description, 18, 490, 3).forEach((line, i) => c.text(32, 92 + i * 27, line, { fill: c.muted, delay: 0.3 + i * 0.15 }));
-  c.square(32, 178, 14, p.languageColor, 'pop', 0.8, ` stroke="${c.muted}" stroke-opacity=".45"`);
-  c.text(54, 191, p.language, { size: 17, delay: 0.8 });
+  c.brackets(514, 30, 87, 87, 16, 1);
+  wrap(p.description, 18, 460, 3).forEach((line, i) => c.text(32, 96 + i * 27, line, { fill: c.muted, delay: 0.3 + i * 0.15 }));
+  c.square(32, 184, 14, p.languageColor, 'pop', 0.8, ` stroke="${c.muted}" stroke-opacity=".45"`);
+  c.text(54, 197, p.language, { size: 17, delay: 0.8 });
   let x = 54 + textWidth(p.language, 17) + 20;
   p.tags.forEach((tag, i) => {
-    const w = textWidth(tag, 15) + 20;
-    if (x + w > 598) return console.warn(`No room for tag "${tag}" on ${p.name}`);
-    c.body += `<g ${c.anim('pop', 1 + i * 0.15)}><rect x="${r(x)}" y="171" width="${r(w)}" height="28" rx="6" fill="${c.levels[0]}"/>`;
-    c.text(x + w / 2, 190, tag, { size: 15, anchor: 'middle' });
+    const w = textWidth(tag, 15) + 24;
+    if (x + w > 544) return console.warn(`No room for tag "${tag}" on ${p.name}`);
+    c.body += `<g ${c.anim('pop', 1 + i * 0.15)}>`;
+    c.plate(x, 177, w, 28, c.levels[0], 8);
+    c.text(x + w / 2, 196, tag, { size: 15, anchor: 'middle' });
     c.body += '</g>';
     x += w + 8;
   });
+  c.chevrons(556, 179, 1.4);
   return c;
 }
 
 function link(l) {
-  const c = new Card(300, 84);
-  const start = (300 - 28 - 14 - textWidth(l.label, 20)) / 2;
-  for (let i = 0; i < 10; i++) c.square(20 + i * 26.4, 68, 6, c.levels[1 + (i % 4)], 'pop', 0.1 + i * 0.06);
-  c.body += `<g ${c.anim('pop', 0.3)}>`;
-  c.icon(l.icon, start, 24, 28);
+  const c = new Card(410, 84);
+  c.body += `<g ${c.anim('wipe', 0.1)}><path fill="${c.levels[3]}" d="M1 1h94l-30 82H17.8L1 66.2z"/>`;
+  c.icon(l.icon, 22, 25, 34, c.on);
   c.body += '</g>';
-  c.text(start + 42, 45, l.label, { size: 20, bold: true, delay: 0.4 });
+  c.text(112, 50, l.label, { size: 22, bold: true, delay: 0.4 });
+  c.chevrons(336, 30, 0.6);
   return c;
 }
 
 function footer() {
-  const c = new Card(1280, 150);
-  c.text(32, 48, '$ git push origin main', { size: 20, bold: true });
+  const c = new Card(1280, 144);
+  c.heading('11', '$ git push origin main');
   for (let i = 0; i < 50; i++) {
-    c.square(32 + i * 24.4, 70, 20, c.levels[0]);
+    c.square(39 + i * 24.4, 77, 6, c.levels[1]);
     c.square(32 + i * 24.4, 70, 20, c.levels[1 + Math.floor(i / 12.5)], 'pop', 0.4 + i * 0.04);
   }
-  c.text(32, 124, 'Everything up-to-date', { size: 20, fill: c.muted, delay: 2.5 });
+  c.text(44, 122, 'Everything up-to-date', { size: 20, fill: c.muted, delay: 2.5 });
   return c;
 }
 
@@ -751,14 +817,16 @@ async function main() {
   const rows = (items, size) => items.flatMap((_, i) => (i % size ? [] : [row(...items.slice(i, i + size))]));
   await writeFile(here('../README.md'), [
     '<!-- Generated by profile/render.mjs. Edit profile/config.json instead. -->',
-    ...['header', 'intro', 'about', 'stack'].map((name) => row(img(name, '100%'))),
+    row(img('header', '100%')),
+    row(img('intro', '49%'), img('about', '49%')),
+    row(img('stack', '100%')),
     row(`<a href="${esc(config.featured.url)}">${img('featured', '100%')}</a>`),
     row(img('decisions', '100%')),
     row(img('stats', '49%'), img('languages', '49%')),
     row(img('streak', '100%')),
     row(img('projects', '100%')),
     ...rows(linked(config.projects, 'project', '49%'), 2),
-    ...rows(linked(config.links, 'link', '23%'), 4),
+    ...rows(linked(config.links, 'link', '32%'), 3),
     row(img('footer', '100%')),
   ].join('\n\n') + '\n');
   console.log(`Wrote ${Object.keys(cards).length} cards and README.md.`);

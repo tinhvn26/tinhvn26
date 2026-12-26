@@ -41,7 +41,7 @@ await Promise.all(files.map(async (file) => {
 
   // Everything inside the frame must move, or it stays behind when the card clears.
   const parents = [];
-  const drawn = svg.replace(/^.*?<\/style><rect [^>]*\/>/s, '').replace(/<(clipPath|linearGradient).*?<\/\1>/gs, '');
+  const drawn = svg.replace(/^.*?<\/style><path [^>]*\/>/s, '').replace(/<(clipPath|linearGradient).*?<\/\1>/gs, '');
   for (const [tag, close, name, attributes, empty] of drawn.matchAll(/<(\/?)(\w+)([^>]*?)(\/?)>/g)) {
     if (close) { parents.pop(); continue; }
     const moves = parents.at(-1) || attributes.includes(' class="');
@@ -49,8 +49,8 @@ await Promise.all(files.map(async (file) => {
     if (!empty) parents.push(moves);
   }
 
-  const parts = svg.match(/@keyframes (pop|flip|drop|lit|grow|fade)\d+/g);
-  const times = [...svg.matchAll(/@keyframes (?:pop|flip|drop|lit|grow|fade)\d+\{0%,[\d.]+%,([\d.]+)%,100%\{opacity:0.*?([\d.]+)%,([\d.]+)%\{opacity:1/g)].map((m) => m.slice(1).map(Number));
+  const parts = svg.match(/@keyframes (pop|flip|lit|grow|lock|wipe|fade)\d+/g);
+  const times = [...svg.matchAll(/@keyframes (?:pop|flip|lit|grow|lock|wipe|fade)\d+\{0%,[\d.]+%,([\d.]+)%,100%\{opacity:0.*?([\d.]+)%,([\d.]+)%\{opacity:1/g)].map((m) => m.slice(1).map(Number));
   assert.equal(times.length, parts.length, `${file} has a part that does not leave`);
   const [gone, built, leave] = [0, 1, 2].map((i) => times.map((t) => t[i]));
   assert.ok(Math.max(...gone) <= 97, `${file} is not empty before it starts again`);
