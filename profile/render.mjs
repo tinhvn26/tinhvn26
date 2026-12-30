@@ -318,8 +318,8 @@ class Card {
     this.body += '</g></g>';
     for (let i = 0; i < 3; i++) this.body += `<path ${this.anim('pop', 0.15 + i * 0.06)} fill="${this.levels[2 - i]}" d="M${r(w + 6 + i * 16)} 1h9l-22 42h-9z"/>`;
     if (data?.sample) {
-      this.body += `<rect ${this.anim('fade')} x="${this.w - 170}" y="8" width="132" height="28" fill="none" stroke="${this.muted}"/>`;
-      this.text(this.w - 104, 27, 'Sample data', { size: 15, fill: this.muted, anchor: 'middle' });
+      this.body += `<rect ${this.anim('fade')} x="${this.w - 150}" y="8" width="112" height="28" fill="none" stroke="${this.muted}"/>`;
+      this.text(this.w - 94, 27, 'Sample data', { size: 16, fill: this.muted, anchor: 'middle' });
     }
   }
 
@@ -339,7 +339,7 @@ class Card {
     const rnd = random(this.seed);
     const between = (low, high) => low + Math.floor(rnd() * (high - low + 1));
     const at = (seconds) => `style="--at:-${between(0, seconds * 10) / 10}s"`;
-    const moves = w * h > 400000;
+    const moves = w * h > 300000;
     const CELL = 32;
     const [cols, rows] = [Math.floor(w / CELL), Math.floor(h / CELL)];
     const taken = new Set();
@@ -399,7 +399,7 @@ class Card {
       + `<path fill="none" stroke="${levels[1]}" stroke-width="2" d="${traces}"/><path fill="${this.card}" stroke="${levels[1]}" stroke-width="2" d="${nodes}"/>${moving}</g>`;
   }
 
-  async svg(label) {
+  async svg(label, gap = 0) { // gap: empty space below the card
     const { w, h } = this;
     const cut = r(Math.min(28, h * 0.2));
     const frame = (this.frame = plate(1, 1, w - 2, h - 2, cut));
@@ -409,7 +409,7 @@ class Card {
     const fonts = await Promise.all([400, 700].filter((w) => this.chars[w]).map((w) => font(w, this.chars[w])));
     const moves = [...this.moves].map((m) => m.split(' ')).sort(([a, i], [b, j]) => a.localeCompare(b) || i - j);
     const lastStep = Math.max(...moves.filter(([kind]) => !leavesByItself(kind)).map(([, step]) => step));
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.w} ${this.h}" width="${this.w}" height="${this.h}" role="img" aria-label="${esc(label)}">`
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${this.w} ${this.h + gap}" width="${this.w}" height="${this.h + gap}" role="img" aria-label="${esc(label)}">`
       + `<style>${fonts.join('')}text{font-family:JB,ui-monospace,monospace}${seeThrough(`${CSS}\n@media (prefers-reduced-motion:no-preference){${moves.map((m) => keyframes(...m, lastStep)).join('')}}`)}</style>`
       + `<path fill="${this.card}" stroke="${this.border}" stroke-width="2" d="${frame}"/>${backdrop}${this.body}</svg>\n`;
   }
@@ -426,28 +426,29 @@ const LINE_ICONS = {
 
 // ---------- cards ----------
 
-function header(config, cells) {
-  const c = new Card(1280, 480);
-  c.heading('01', 'PROFILE');
-  c.text(1236, 29, `@${config.username}`, { fill: c.muted, anchor: 'end' });
+// Every card is drawn twice: for computers, and for phones with "phone" set. Phone cards are 480 wide with bigger
+// text and everything below each other, because GitHub shrinks a card to about 300 pixels there.
+const PHONE = 480;
 
-  // Only the face, like a hologram, in slices that slip during a glitch.
+// Only the face, like a hologram, in slices that slip during a glitch.
+function hologram(c, cells, left) {
   for (const [n, slice] of ['slipA', 'slipB', 'still'].entries()) {
     c.body += `<g class="${slice}">`;
     for (let i = 0; i < N * N; i++) {
       const [x, y] = [i % N, Math.floor(i / N)];
-      if (cells[i] !== null && Math.floor(y / 5) % 3 === n) c.square(56 + x * 9, 72 + y * 9, 7.6, c.photo[cells[i]], 'pop', (x + y) * 0.022);
+      if (cells[i] !== null && Math.floor(y / 5) % 3 === n) c.square(left + x * 9, 72 + y * 9, 7.6, c.photo[cells[i]], 'pop', (x + y) * 0.022);
     }
     c.body += '</g>';
   }
-  c.brackets(40, 60, 392, 384, 44, 0.3);
-  c.body += `<rect ${c.anim('scan')} x="48" y="76" width="376" height="4" fill="${c.levels[4]}"/>`;
+  c.brackets(left - 16, 60, 392, 384, 44, 0.3);
+  c.body += `<rect ${c.anim('scan')} x="${left - 8}" y="76" width="376" height="4" fill="${c.levels[4]}"/>`;
+}
 
-  const { on, cols: nameCols } = pixelName(config.name);
-  const left = 476;
+function nameBoard(c, name, left, top, width, height, dot) {
+  const { on, cols: nameCols } = pixelName(name);
   const cols = Math.max(nameCols + 4, 27);
-  const pitch = 772 / cols;
-  const rows = Math.floor(260 / pitch);
+  const pitch = width / cols;
+  const rows = Math.floor(height / pitch);
   const nameX = Math.floor((cols - nameCols) / 2);
   const nameY = Math.floor((rows - 7) / 2);
   const size = r(pitch * 0.86);
@@ -455,10 +456,10 @@ function header(config, cells) {
   let shape = '';
   const lit = [];
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-    const at = [left + x * pitch, 72 + y * pitch, size];
+    const at = [left + x * pitch, top + y * pitch, size];
     const delay = 0.2 + (x / cols) * 0.7 + y * 0.03;
     const start = Math.floor(rnd() * 5);
-    c.square(at[0] + size / 2 - 3, at[1] + size / 2 - 3, 6, c.levels[rnd() > 0.85 ? 2 : 1], 'pop', delay);
+    c.square(at[0] + size / 2 - dot / 2, at[1] + size / 2 - dot / 2, dot, c.levels[rnd() > 0.85 ? 2 : 1], 'pop', delay);
     if (start > 1) c.square(...at, c.levels[start], 'early', delay);
     if (!on.has(`${x - nameX},${y - nameY}`)) continue;
     lit.push([...at, c.levels[rnd() > 0.7 ? 4 : 3], 'pop', 1.5 + ((x - nameX) / nameCols) * 1.1]);
@@ -466,14 +467,23 @@ function header(config, cells) {
   }
   c.body += `<path class="ghostA" fill="${c.levels[1]}" d="${shape}"/><path class="ghostB" fill="${c.levels[2]}" d="${shape}"/>`;
   lit.forEach((args) => c.square(...args));
+}
 
-  c.text(left, 370, fit(config.role, 24, 772), { size: 24, bold: true, delay: 1.6 });
-  [['BASE', config.location, 456], ['GITHUB ID', String(config.githubId), 300]].forEach(([label, value, w], i) => {
-    const x = left + i * 472;
+function header(config, cells, phone) {
+  const c = phone ? new Card(PHONE, 884) : new Card(1280, 480);
+  c.heading('01', 'PROFILE');
+  c.text(c.w - 44, 29, `@${config.username}`, { fill: c.muted, anchor: 'end' });
+  hologram(c, cells, phone ? 60 : 56);
+  nameBoard(c, config.name, ...(phone ? [20, 470, 440, 180, 4] : [476, 72, 772, 260, 6]));
+
+  if (phone) wrap(config.role, 22, 440, 2).forEach((line, i) => c.text(20, 684 + i * 30, line, { size: 22, bold: true, delay: 1.6 }));
+  else c.text(476, 370, fit(config.role, 24, 772), { size: 24, bold: true, delay: 1.6 });
+  [['BASE', config.location, 456], ['GITHUB ID', String(config.githubId), 300]].forEach(([label, value, width], i) => {
+    const [x, y, w] = phone ? [20, 736 + i * 68, 440] : [476 + i * 472, 390, width];
     c.body += `<g ${c.anim('wipe', 1.8 + i * 0.2)}>`;
-    c.plate(x, 390, w, 58, c.levels[0]);
-    c.text(x + 16, 412, label, { size: 14, bold: true, fill: c.levels[4] });
-    c.text(x + 16, 436, fit(value, 18, w - 32));
+    c.plate(x, y, w, 58, c.levels[0]);
+    c.text(x + 16, y + 22, label, { size: phone ? 16 : 14, bold: true, fill: c.levels[4] });
+    c.text(x + 16, y + 46, fit(value, 18, w - 28));
     c.body += '</g>';
   });
   return c;
@@ -481,55 +491,66 @@ function header(config, cells) {
 
 const HALF = 392; // height of the two text cards that share a row
 
-function intro(config) {
-  const c = new Card(630, HALF);
+function intro(config, phone) {
+  const [w, edge, size, gap, top] = phone ? [PHONE, 20, 22, 40, 92] : [630, 32, 25, 50, 112];
+  const lines = wrap(config.intro, size, w - edge * 2, phone ? 9 : 5);
+  const c = new Card(w, phone ? top + lines.length * gap : HALF);
   c.heading('02', '$ whoami');
   let typed = 0; // word by word, like someone typing
-  let x = 32;
-  const lines = wrap(config.intro, 25, 566, 5);
+  let x = edge;
   lines.forEach((line, i) => {
-    x = 32;
+    x = edge;
     for (const word of line.split(' ')) {
-      c.text(x, 112 + i * 50, word, { size: 25, delay: 0.3 + typed++ * 0.08 });
-      x += textWidth(word + ' ', 25);
+      c.text(x, top + i * gap, word, { size, delay: 0.3 + typed++ * 0.08 });
+      x += textWidth(word + ' ', size);
     }
   });
-  c.square(x, 92 + (lines.length - 1) * 50, 22, c.levels[3], 'lit', 0.3 + typed * 0.08);
+  c.square(x, top - 20 + (lines.length - 1) * gap, 22, c.levels[3], 'lit', 0.3 + typed * 0.08);
   return c;
 }
 
-function about({ about: commits }) {
-  const c = new Card(630, HALF);
+function about({ about: commits }, phone) {
+  const c = phone ? new Card(PHONE, 0) : new Card(630, HALF);
+  const [left, right, size, gap] = phone ? [20, 460, 19, 28] : [32, 598, 17, 24];
+  const x = left + (phone ? 38 : 44);
   c.heading('03', '$ git log --graph');
   let y = 92;
   commits.forEach(({ message, date }, i) => {
     const delay = 0.3 + i * 0.45;
-    const lines = wrap(message, 17, 522, 2);
-    const next = y + 36 + lines.length * 24;
-    c.square(32, y - 14, 18, c.levels[i ? 3 : 4], 'pop', delay);
-    if (i < commits.length - 1) for (let dot = y + 11; dot < next - 18; dot += 10) c.square(38, dot, 6, c.levels[2], 'pop', delay + (dot - y) * 0.006);
-    c.text(76, y, createHash('sha1').update(message).digest('hex').slice(0, 7), { size: 17, fill: c.levels[4], delay });
-    if (!i) c.text(160, y, '(HEAD -> main)', { size: 17, bold: true, fill: c.levels[4], delay });
-    c.text(598, y, date, { size: 17, fill: c.muted, anchor: 'end', delay });
-    lines.forEach((line, n) => c.text(76, y + 25 + n * 24, line, { size: 17, delay }));
+    const lines = wrap(message, size, right - x, phone ? 3 : 2);
+    const next = y + 36 + lines.length * gap;
+    c.square(left, y - 14, 18, c.levels[i ? 3 : 4], 'pop', delay);
+    if (i < commits.length - 1) for (let dot = y + 11; dot < next - 18; dot += 10) c.square(left + 6, dot, 6, c.levels[2], 'pop', delay + (dot - y) * 0.006);
+    c.text(x, y, createHash('sha1').update(message).digest('hex').slice(0, 7), { size, fill: c.levels[4], delay });
+    if (!i) c.text(x + (phone ? 90 : 84), y, '(HEAD -> main)', { size, bold: true, fill: c.levels[4], delay });
+    c.text(right, y, date, { size, fill: c.muted, anchor: 'end', delay });
+    lines.forEach((line, n) => c.text(x, y + gap + 1 + n * gap, line, { size, delay }));
     y = next;
   });
+  if (phone) c.h = y - 6;
   return c;
 }
 
-function stack({ stack: tools }) {
-  const rows = Math.ceil(tools.length / 8);
-  const c = new Card(1280, 76 + rows * 154 + 16);
+function stack({ stack: tools }, phone) {
+  const rows = Math.ceil(tools.length / (phone ? 2 : 8));
+  const c = phone ? new Card(PHONE, 68 + rows * 76 + 12) : new Card(1280, 76 + rows * 154 + 16);
   c.heading('04', 'STACK');
   tools.forEach(({ name, icon }, i) => {
-    const x = 32 + (i % 8) * 154;
-    const y = 76 + Math.floor(i / 8) * 154;
     c.body += `<g ${c.anim('flip', 0.2 + i * 0.13)}>`;
-    c.plate(x, y, 138, 138, c.levels[0], 20);
-    c.body += `<path fill="${c.levels[3]}" d="M${x + 118} ${y}l20 20h-8l-20-20zM${x} ${y + 118}l20 20h8l-28-28z"/>`;
-    c.text(x + 12, y + 24, String(i + 1).padStart(2, '0'), { size: 14, fill: c.muted });
-    c.icon(icon, x + 45, y + 34, 48);
-    c.text(x + 69, y + 114, fit(name, 16, 130), { size: 16, anchor: 'middle' });
+    if (phone) { // two columns, the name next to the icon
+      const [x, y] = [20 + (i % 2) * 226, 68 + Math.floor(i / 2) * 76];
+      c.plate(x, y, 214, 64, c.levels[0], 14);
+      c.body += `<path fill="${c.levels[3]}" d="M${x + 200} ${y}l14 14h-7l-14-14zM${x} ${y + 50}l14 14h7l-21-21z"/>`;
+      c.icon(icon, x + 18, y + 15, 34);
+      c.text(x + 64, y + 39, fit(name, 19, 142), { size: 19 });
+    } else {
+      const [x, y] = [32 + (i % 8) * 154, 76 + Math.floor(i / 8) * 154];
+      c.plate(x, y, 138, 138, c.levels[0], 20);
+      c.body += `<path fill="${c.levels[3]}" d="M${x + 118} ${y}l20 20h-8l-20-20zM${x} ${y + 118}l20 20h8l-28-28z"/>`;
+      c.text(x + 12, y + 24, String(i + 1).padStart(2, '0'), { size: 14, fill: c.muted });
+      c.icon(icon, x + 45, y + 34, 48);
+      c.text(x + 69, y + 114, fit(name, 16, 130), { size: 16, anchor: 'middle' });
+    }
     c.body += '</g>';
   });
   return c;
@@ -551,6 +572,22 @@ function arrow(c, points, delay, { fill = c.levels[3], pitch = 9, head = true } 
   const step = Math.min(0.02, 0.8 / dots.length); // long lines draw as fast as short ones
   dots.forEach(([x, y], i) => c.square(x - 3, y - 3, 6, fill, 'pop', delay + i * step));
   return dots.slice(0, shaft);
+}
+
+// Calls without a label are the same for every module that has them, so they share one line.
+function sharedCalls(modules) {
+  const names = Object.keys(modules);
+  const callers = names.filter((name) => Object.values(modules[name].calls).includes(''));
+  return { callers, called: [...new Set(callers.flatMap((name) => Object.keys(modules[name].calls).filter((n) => !modules[name].calls[n])))] };
+}
+
+// One order travels through: the page, the API, then the calls Orders really makes, in that order.
+function travel(c, paths, page) {
+  let time = 4;
+  for (const step of [page, 'Orders', 'Orders>Catalog', 'Orders>Inventory', 'Inventory>Catalog']) {
+    for (const [x, y] of paths[step]) c.square(x - 6, y - 6, 12, c.levels[4], 'pulse', (time += 0.025));
+    time += 0.35;
+  }
 }
 
 // Where the labelled calls leave and enter: [x out, lane, x in].
@@ -608,8 +645,7 @@ function architecture(c, { clients, api, modules, shared, database, workers }) {
   });
 
   const line = { fill: c.muted, pitch: 15 };
-  const callers = names.filter((name) => Object.values(modules[name].calls).includes(''));
-  const called = [...new Set(callers.flatMap((name) => Object.keys(modules[name].calls).filter((n) => !modules[name].calls[n])))];
+  const { callers, called } = sharedCalls(modules);
   callers.forEach((name, i) => arrow(c, [[SHARED[name], 376], [SHARED[name], 490]], 1.6 + i * 0.05, { ...line, head: false }));
   const ends = called.map((name) => SHARED[name]);
   arrow(c, [[SHARED[callers[0]], 490], [Math.max(...ends), 490]], 1.7, { ...line, head: false });
@@ -618,33 +654,113 @@ function architecture(c, { clients, api, modules, shared, database, workers }) {
 
   bar(32, 536, 640, 'SQLite', database, 2.2);
   bar(692, 536, 556, 'Workers', workers, 2.3);
-
-  // One order travels through: the page, the API, then the calls Orders really makes, in that order.
-  let time = 4;
-  for (const step of [clients[0], 'Orders', 'Orders>Catalog', 'Orders>Inventory', 'Inventory>Catalog']) {
-    for (const [x, y] of paths[step]) c.square(x - 6, y - 6, 12, c.levels[4], 'pulse', (time += 0.025));
-    time += 0.35;
-  }
+  travel(c, paths, clients[0]);
 }
 
-function featured(card) {
-  const { name, summary, race, tests } = card;
-  const c = new Card(1280, 736);
+// The same diagram from top to bottom. A module calls the one below it, or a later one through the lane on the right.
+function tower(c, { clients, api, modules, shared, database, workers }, top) {
+  const names = Object.keys(modules);
+  const paths = {};
+  const bar = (y, name, about, delay) => {
+    const lines = wrap(about, 18, 408, 3);
+    const h = 42 + lines.length * 25;
+    c.body += `<g ${c.anim('wipe', delay)}>`;
+    c.plate(20, y, 440, h, c.levels[1], 14);
+    c.text(36, y + 28, name, { size: 20, bold: true });
+    lines.forEach((line, n) => c.text(36, y + 54 + n * 25, line));
+    c.body += '</g>';
+    return y + h;
+  };
+
+  c.text(20, top, 'Next.js', { fill: c.muted, delay: 0.1 });
+  const width = (440 - (clients.length - 1) * 10) / clients.length;
+  clients.forEach((name, i) => {
+    const x = 20 + i * (width + 10);
+    c.body += `<g ${c.anim('pop', 0.1 + i * 0.1)}>`;
+    c.plate(x, top + 14, width, 44, c.levels[0]);
+    c.text(x + width / 2, top + 42, fit(name, 18, width), { bold: true, anchor: 'middle' });
+    c.body += '</g>';
+    paths[name] = arrow(c, [[x + width / 2, top + 66], [x + width / 2, top + 92]], 0.3 + i * 0.1);
+  });
+  const frame = bar(top + 100, 'NestJS API', api, 0.5) + 42;
+
+  const { callers, called } = sharedCalls(modules);
+  const ys = {};
+  let y = frame + 18;
+  names.forEach((name, i) => {
+    if (i) y += 76 + (modules[names[i - 1]].calls[name] ? 50 : 16) + (name === called[0] ? 54 : 0);
+    ys[name] = y;
+  });
+  const bottom = y + 76 + 18;
+  c.solids.push([10, frame - 10, 470, bottom + 10]);
+  c.body += `<path ${c.anim('fade', 0.6)} fill="none" stroke="${c.levels[1]}" stroke-width="2" d="${plate(20, frame, 440, bottom - frame, 14)}"/>`;
+  paths.Orders = arrow(c, [[240, frame - 34], [240, frame - 8]], 0.7);
+
+  names.forEach((name, i) => {
+    const [at, delay] = [ys[name], 0.8 + i * 0.1];
+    c.body += `<g ${c.anim('pop', delay)}><path fill="${c.levels[2]}" d="M64 ${at}h326l14 14v24h-340z"/><path fill="${c.levels[0]}" d="M64 ${at + 38}h340v38h-326l-14-14z"/>`;
+    c.text(78, at + 26, name, { size: 20, bold: true });
+    c.square(268, at + 14, 12, c.levels[4]);
+    c.text(286, at + 25, 'own tables', { size: 17 });
+    c.text(78, at + 63, fit(modules[name].about, 18, 316));
+    c.body += '</g>';
+    for (const [next, label] of Object.entries(modules[name].calls)) {
+      if (!label) continue;
+      const below = next === names[i + 1];
+      const [start, end] = [at + 76, ys[next]];
+      paths[`${name}>${next}`] = arrow(c, below ? [[110, start + 8], [110, end - 8]] : [[412, at + 56], [434, at + 56], [434, end + 38], [412, end + 38]], 1.4 + i * 0.1);
+      c.text(below ? 134 : 420, start + 31, label, { anchor: below ? undefined : 'end', delay: 1.6 + i * 0.1 });
+    }
+  });
+
+  const line = { fill: c.muted, pitch: 15 };
+  callers.forEach((name, i) => arrow(c, [[55, ys[name] + 38], [40, ys[name] + 38]], 1.6 + i * 0.05, { ...line, head: false }));
+  arrow(c, [[40, ys[callers[0]] + 38], [40, ys[called.at(-1)] + 38]], 1.7, { ...line, head: false });
+  called.forEach((name) => arrow(c, [[40, ys[name] + 38], [58, ys[name] + 38]], 2.1, line));
+  wrap(shared, 18, 330, 2).forEach((text, n) => c.text(64, ys[called[0]] - 40 + n * 24, text, { fill: c.muted, delay: 2.1 }));
+
+  const end = bar(bar(bottom + 14, 'SQLite', database, 2.2) + 12, 'Workers', workers, 2.3);
+  travel(c, paths, clients[0]);
+  return end;
+}
+
+function race(c, { requests, stock }, left, y, width, size) {
+  c.text(left, y, `${requests} requests at once, ${stock} items left`, { size, bold: true, delay: 0.5 });
+  const pitch = width / requests;
+  for (let i = 0; i < requests; i++) c.square(left + i * pitch + pitch / 2 - 6, y + 14 + pitch / 2 - 6, 6, c.levels[1]);
+  c.drawSquares();
+  for (let i = 0; i < requests; i++) {
+    c.square(left + i * pitch, y + 14, pitch - 5, c.levels[i < stock ? 3 : 2], i < stock ? 'pop' : 'early', 0.7 + i * 0.05); // refused ones light up, then go out
+  }
+  const under = Math.round(y + 34 + pitch);
+  c.text(left, under, `${stock} succeed`, { size: size - 2, delay: 2.6 });
+  c.text(left + width - 5, under, `${requests - stock} refused, out of stock`, { size: size - 2, fill: c.muted, anchor: 'end', delay: 2.6 });
+}
+
+function featured(card, phone) {
+  const { name, summary, tests } = card;
+  const total = String(tests.unit + tests.endToEnd);
+  const c = new Card(phone ? PHONE : 1280, 736);
   c.heading('05', name.toUpperCase());
+  if (phone) {
+    const lines = wrap(summary, 18, 440, 3);
+    lines.forEach((line, i) => c.text(20, 76 + i * 25, line, { fill: c.muted }));
+    let y = tower(c, card, 92 + lines.length * 25) + 44;
+    race(c, card.race, 20, y, 445, 20);
+    y += 142;
+    c.text(20, y, total, { size: 44, bold: true, fill: c.levels[3], delay: 1 });
+    c.text(20 + textWidth(total, 44) + 16, y, 'backend tests', { size: 20, bold: true, delay: 1 });
+    c.text(20, y + 32, `${tests.unit} unit and integration`, { fill: c.muted, delay: 1.2 });
+    c.text(20, y + 57, `${tests.endToEnd} end-to-end`, { fill: c.muted, delay: 1.2 });
+    c.text(20, y + 106, 'The architecture is tested too', { size: 20, bold: true, delay: 1.5 });
+    c.text(20, y + 134, 'Bypassing a contract fails a test.', { fill: c.muted, delay: 1.7 });
+    c.h = Math.ceil(y + 166);
+    return c;
+  }
   c.text(1236, 29, summary, { fill: c.muted, anchor: 'end' });
   architecture(c, card);
+  race(c, card.race, 32, 640, 388, 18);
 
-  c.text(32, 640, `${race.requests} requests at once, ${race.stock} items left`, { bold: true, delay: 0.5 });
-  const pitch = 388 / race.requests;
-  for (let i = 0; i < race.requests; i++) c.square(32 + i * pitch + pitch / 2 - 6, 654 + pitch / 2 - 6, 6, c.levels[1]);
-  c.drawSquares();
-  for (let i = 0; i < race.requests; i++) {
-    c.square(32 + i * pitch, 654, pitch - 5, c.levels[i < race.stock ? 3 : 2], i < race.stock ? 'pop' : 'early', 0.7 + i * 0.05); // refused ones light up, then go out
-  }
-  c.text(32, 706, `${race.stock} succeed`, { size: 16, delay: 2.6 });
-  c.text(415, 706, `${race.requests - race.stock} refused, out of stock`, { size: 16, fill: c.muted, anchor: 'end', delay: 2.6 });
-
-  const total = String(tests.unit + tests.endToEnd);
   c.text(470, 676, total, { size: 44, bold: true, fill: c.levels[3], delay: 1 });
   c.text(470 + textWidth(total, 44) + 16, 676, 'backend tests', { bold: true, delay: 1 });
   c.text(470, 706, `${tests.unit} unit and integration, ${tests.endToEnd} end-to-end`, { size: 16, fill: c.muted, delay: 1.2 });
@@ -666,37 +782,47 @@ const SCENES = {
   border: [...block(0), ...block(5), [3, 2, 4, 'lit', 7], [4, 2, 4, 'lit', 8], [3, 4, 3, 'early', 9], [4, 4, 3, 'early', 10]],
 };
 
-function decisions({ decisions: list, missing }) {
+function decisions({ decisions: list, missing }, phone) {
   const parts = [['PROBLEM', 'problem'], ['DECISION', 'decision'], ['COST', 'cost']];
-  const w = (1216 - (list.length - 1) * 32) / list.length;
+  const [size, gap] = phone ? [19, 28] : [17, 24];
+  const w = phone ? 440 : (1216 - (list.length - 1) * 32) / list.length;
   const pitch = w / 8;
-  const texts = list.map((d) => parts.map(([, key]) => wrap(d[key], 17, w, 6)));
-  const heights = parts.map((_, p) => Math.max(...texts.map((t) => t[p].length)) * 24 + 40); // the same parts line up across the columns
-  const words = 76 + pitch * 5 + 28;
-  const c = new Card(1280, Math.ceil(words + 66 + heights.reduce((sum, h) => sum + h, 0) + 40));
+  const texts = list.map((d) => parts.map(([, key]) => wrap(d[key], size, w, phone ? 9 : 6)));
+  const heights = texts.map((story) => parts.map((_, p) => Math.max(...(phone ? [story] : texts).map((t) => t[p].length)) * gap + 40)); // the same parts line up across the columns
+  const c = new Card(phone ? PHONE : 1280, 0);
   c.heading('06', 'DESIGN DECISIONS');
-  c.text(1236, 29, 'what each choice solves, and what it costs', { fill: c.muted, anchor: 'end' });
+  const summary = 'what each choice solves, and what it costs';
+  if (phone) wrap(summary, 18, 440, 2).forEach((line, i) => c.text(20, 76 + i * 25, line, { fill: c.muted }));
+  else c.text(1236, 29, summary, { fill: c.muted, anchor: 'end' });
+  let top = phone ? 128 : 76;
+  let y;
   list.forEach((d, i) => {
-    const left = 32 + i * (w + 32);
+    const left = phone ? 20 : 32 + i * (w + 32);
     const start = 0.2 + i * 0.5;
-    const cell = (x, y, level, animation, delay) => c.square(left + x * pitch, 76 + y * pitch, pitch - 6, c.levels[level], animation, delay);
+    const cell = (x, y, level, animation, delay) => c.square(left + x * pitch, top + y * pitch, pitch - 6, c.levels[level], animation, delay);
     for (let n = 0; n < 40; n++) cell(n % 8, Math.floor(n / 8), 0, 'pop', start + (n % 8) * 0.03);
     c.drawSquares();
     for (const [x, y, level, animation, step] of SCENES[d.scene]) cell(x, y, level, animation, start + step * 0.1);
-    wrap(d.title, 20, w, 2).forEach((line, n) => c.text(left, words + n * 27, line, { size: 20, bold: true, delay: start }));
-    let y = words + 66;
+    const words = top + pitch * 5 + 28;
+    const title = wrap(d.title, phone ? 22 : 20, w, 2);
+    title.forEach((line, n) => c.text(left, words + n * (phone ? 29 : 27), line, { size: phone ? 22 : 20, bold: true, delay: start }));
+    y = words + (phone ? 10 + title.length * 29 : 66);
     parts.forEach(([label], p) => {
-      c.text(left, y, label, { size: 14, bold: true, fill: c.levels[4], delay: start + 0.2 + p * 0.1 });
-      texts[i][p].forEach((line, n) => c.text(left, y + 24 + n * 24, line, { size: 17, delay: start + 0.2 + p * 0.1 }));
-      y += heights[p];
+      c.text(left, y, label, { size: phone ? 17 : 14, bold: true, fill: c.levels[4], delay: start + 0.2 + p * 0.1 });
+      texts[i][p].forEach((line, n) => c.text(left, y + gap + n * gap, line, { size, delay: start + 0.2 + p * 0.1 }));
+      y += heights[i][p];
     });
+    if (phone) top = y + 14;
   });
-  const bottom = c.h - 28;
-  c.text(48, bottom, 'STILL MISSING', { size: 16, bold: true, fill: c.levels[4], delay: 1.8 });
+  c.h = Math.ceil(y + (phone ? 114 : 40));
+  const bottom = c.h - (phone ? 66 : 28);
+  if (phone) c.text(20, bottom - 34, 'STILL MISSING', { size: 17, bold: true, fill: c.levels[4], delay: 1.8 });
+  else c.text(48, bottom, 'STILL MISSING', { size: 16, bold: true, fill: c.levels[4], delay: 1.8 });
   let x = 204;
   missing.forEach((name, i) => {
-    c.square(x, bottom - 17, 20, 'none', 'pop', 1.9 + i * 0.15, ` stroke="${c.muted}" stroke-width="2" stroke-dasharray="4 3"`);
-    c.text(x + 30, bottom, name, { fill: c.muted, delay: 1.9 + i * 0.15 });
+    const [left, line] = phone ? [20 + (i % 2) * 226, bottom + Math.floor(i / 2) * 34] : [x, bottom];
+    c.square(left, line - 17, 20, 'none', 'pop', 1.9 + i * 0.15, ` stroke="${c.muted}" stroke-width="2" stroke-dasharray="4 3"`);
+    c.text(left + 30, line, name, { fill: c.muted, delay: 1.9 + i * 0.15 });
     x += 30 + textWidth(name, 18) + 32;
   });
   return c;
@@ -704,36 +830,38 @@ function decisions({ decisions: list, missing }) {
 
 const statList = (d) => [['commits', d.commits], ['PRs', d.pullRequests], ['issues', d.issues], ['stars', d.stars], ['repos', d.repos]];
 
-function stats(data) {
-  const c = new Card(630, 400);
+function stats(data, phone) {
+  const c = phone ? new Card(PHONE, 372) : new Card(630, 400);
+  const [edge, left, pitch, size, gap] = phone ? [20, 118, 16, 13, 56] : [32, 130, 22, 18, 60];
   c.heading('07', 'STATS', data);
-  c.text(228, 29, 'log scale', { size: 15, fill: c.muted });
+  c.text(228, 29, 'log scale', { size: phone ? 17 : 15, fill: c.muted });
   const list = statList(data);
   const scale = Math.log(Math.max(...list.map(([, n]) => n))) || 1;
   list.forEach(([label, n], i) => {
-    const y = 80 + i * 60;
+    const y = 80 + i * gap;
     const on = n > 0 ? Math.round(1 + (Math.log(n) / scale) * 15) : 0;
-    c.text(32, y + 27, label, { fill: c.muted });
+    c.text(edge, y + (phone ? 22 : 27), label, { size: phone ? 20 : 18, fill: c.muted });
     for (let k = 0; k < 16; k++) for (let row = 0; row < 2; row++) // empty cells stay small, so the bar itself stands out
-      c.square(...(k < on ? [130 + k * 22, y + row * 22, 18, c.levels[2 + Math.floor(k / 5.4)]] : [136 + k * 22, y + 6 + row * 22, 6, c.levels[1]]), 'pop', 0.2 + i * 0.15 + k * 0.08);
-    c.text(598, y + 30, n.toLocaleString('en-US'), { size: 26, bold: true, anchor: 'end', delay: 0.4 + i * 0.15 + on * 0.08 });
+      c.square(...(k < on ? [left + k * pitch, y + row * pitch, size, c.levels[2 + Math.floor(k / 5.4)]] : [left + size / 2 - 3 + k * pitch, y + size / 2 - 3 + row * pitch, 6, c.levels[1]]), 'pop', 0.2 + i * 0.15 + k * 0.08);
+    c.text(c.w - edge, y + (phone ? 24 : 30), n.toLocaleString('en-US'), { size: 26, bold: true, anchor: 'end', delay: 0.4 + i * 0.15 + on * 0.08 });
   });
   return c;
 }
 
-function languages(data) {
-  const c = new Card(630, 400);
-  c.heading('08', 'LANGUAGES', data);
+function languages(data, phone) {
   const groups = languageSquares(data.languages);
+  const c = phone ? new Card(PHONE, 226 + Math.ceil(groups.length / 2) * 38) : new Card(630, 400);
+  c.heading('08', 'LANGUAGES', data);
+  const [edge, top, perRow, pitch] = phone ? [20, 72, 20, 22] : [32, 84, 10, 28];
   const squares = groups.flatMap((g) => Array(g.squares).fill(g.color ?? c.muted));
   for (let i = 0; i < 100; i++) // the thin outline keeps very dark language colours visible
-    c.square(32 + (i % 10) * 28, 84 + Math.floor(i / 10) * 28, 24, squares[i] ?? c.levels[0], 'pop', 0.2 + i * 0.022, ` stroke="${c.muted}" stroke-opacity=".45"`);
+    c.square(edge + (i % perRow) * pitch, top + Math.floor(i / perRow) * pitch, pitch - 4, squares[i] ?? c.levels[0], 'pop', 0.2 + i * 0.022, ` stroke="${c.muted}" stroke-opacity=".45"`);
   groups.forEach((g, i) => {
-    const y = 104 + i * 40;
+    const [left, right, y] = phone ? [20 + (i % 2) * 238, 222 + (i % 2) * 238, 220 + Math.floor(i / 2) * 38] : [338, 598, 104 + i * 40];
     const delay = 0.3 + i * 0.25;
-    c.square(338, y - 14, 16, g.color ?? c.muted, 'pop', delay, ` stroke="${c.muted}" stroke-opacity=".45"`);
-    c.text(364, y, fit(g.name, 18, 180), { delay });
-    c.text(598, y, `${g.squares}%`, { fill: c.muted, anchor: 'end', delay });
+    c.square(left, y - 14, 16, g.color ?? c.muted, 'pop', delay, ` stroke="${c.muted}" stroke-opacity=".45"`);
+    c.text(left + 26, y, fit(g.name, 18, right - left - 80), { delay });
+    c.text(right, y, `${g.squares}%`, { fill: c.muted, anchor: 'end', delay });
   });
   return c;
 }
@@ -758,19 +886,25 @@ function streakFacts({ calendar: { days, total } }) {
 }
 
 // The year seen from above: weeks run to the right and away, the days of a week come towards you.
-const WEEK = [21, -4.5];
-const DAY = [10, 9.5];
-const TALLEST = 105;
+// On phones it is cut into two halves, one below the other.
+const GROUND = {
+  wide: { week: [21, -4.5], day: [10, 9.5], tallest: 105, left: 32, y: 430, perRow: 54 },
+  phone: { week: [14.2, -3], day: [8, 7.6], tallest: 80, left: 20, y: 302, perRow: 27 },
+};
 
-function streak(data) {
-  const c = new Card(1280, 542);
+function streak(data, phone) {
+  const c = phone ? new Card(PHONE, 828) : new Card(1280, 542);
+  const g = phone ? GROUND.phone : GROUND.wide;
   const { days } = data.calendar;
   const { longest, list } = streakFacts(data);
   c.heading('09', 'LAST 12 MONTHS', data);
-  c.text(32, 82, 'One block a day. The taller, the more contributions.', { size: 16, fill: c.muted });
+  const about = 'One block a day. The taller, the more contributions.';
+  if (phone) wrap(about, 18, 440, 2).forEach((line, i) => c.text(20, 76 + i * 25, line, { fill: c.muted }));
+  else c.text(32, 82, about, { size: 16, fill: c.muted });
   const offset = new Date(`${days[0].date}T00:00:00Z`).getUTCDay();
-  const at = (week, weekday) => [32 + week * WEEK[0] + weekday * DAY[0], 430 + week * WEEK[1] + weekday * DAY[1]];
-  const [w, d] = [WEEK, DAY].map((side) => side.map((n) => r(n * 0.86))); // the rest is the gap between days
+  const half = (week) => Math.floor(week / g.perRow);
+  const at = (week, weekday) => [0, 1].map((k) => [g.left, g.y + half(week) * 224][k] + (week % g.perRow) * g.week[k] + weekday * g.day[k]);
+  const [w, d] = [g.week, g.day].map((side) => side.map((n) => r(n * 0.86))); // the rest is the gap between days
   const top = (x, y) => `M${r(x)} ${r(y)}l${w} ${d} ${-w[0]} ${-w[1]}z`;
   const cells = days.map((entry, i) => ({ ...entry, i, week: Math.floor((i + offset) / 7), weekday: (i + offset) % 7 }));
   const floor = new Map(); // days that appear together are one shape, which is much cheaper to draw
@@ -780,15 +914,17 @@ function streak(data) {
     const move = c.anim('fade', Math.round(week * 0.3 + weekday / 3) * 0.06);
     floor.set(move, (floor.get(move) ?? '') + top(left, middle));
     if (date.endsWith('-01')) {
-      const [x, y] = at(week, 7);
-      c.text(x, y + 18, day(date, { day: undefined }), { size: 14, fill: c.muted, delay: week * 0.018 });
+      const [x, y] = at(week, 0).map((n, k) => n + 7 * g.day[k]);
+      const month = day(date, { day: undefined });
+      const size = phone ? 17 : 14;
+      c.text(Math.min(x, c.w - 12 - textWidth(month, size)), y + 18, month, { size, fill: c.muted, delay: week * 0.018 });
     }
   }
   for (const [move, d] of floor) c.body += `<path ${move} fill="${c.levels[0]}" d="${d}"/>`;
   const most = Math.max(...days.map(({ count }) => count));
-  const blocks = cells.filter(({ count }) => count).sort((a, b) => b.week - a.week || a.weekday - b.weekday); // far to near, so near ones cover far ones
+  const blocks = cells.filter(({ count }) => count).sort((a, b) => half(a.week) - half(b.week) || b.week - a.week || a.weekday - b.weekday); // far to near, so near ones cover far ones
   for (const { i, count, level, week, weekday } of blocks) {
-    const h = r(Math.max(4, (count / most) * TALLEST));
+    const h = r(Math.max(4, (count / most) * g.tallest));
     const [x, ground] = at(week, weekday);
     const y = ground - h;
     c.solids.push([x - 8, y - 14, x + 40, ground]);
@@ -804,59 +940,72 @@ function streak(data) {
   if (peak) {
     const [x, ground] = at(peak.week, peak.weekday);
     const label = `PEAK ${most} · ${day(peak.date)}`;
+    const size = phone ? 18 : 16;
     const middle = x + (w[0] + d[0]) / 2;
-    for (let n = 0; n < 3; n++) c.square(middle - 2, ground - TALLEST - 10 - n * 8, 4, c.levels[4], 'pop', 2.4 - n * 0.05);
-    c.text(Math.min(middle, 1248 - textWidth(label, 16) / 2), ground - TALLEST - 36, label, { size: 16, bold: true, fill: c.levels[4], anchor: 'middle', delay: 2.4 });
+    const room = textWidth(label, size) / 2;
+    for (let n = 0; n < 3; n++) c.square(middle - 2, ground - g.tallest - 10 - n * 8, 4, c.levels[4], 'pop', 2.4 - n * 0.05);
+    c.text(Math.max(g.left + room, Math.min(middle, c.w - g.left - room)), ground - g.tallest - 36, label, { size, bold: true, fill: c.levels[4], anchor: 'middle', delay: 2.4 });
   }
   list.forEach(({ value, label, dates }, i) => {
-    const x = [350, 648, 952][i];
+    const [x, y] = phone ? [20, 640 + i * 64] : [[350, 648, 952][i], 494];
     const delay = 0.4 + i * 0.4;
-    c.text(x, 494, value, { size: 28, bold: true, delay });
-    c.text(x + textWidth(value, 28) + 12, 494, label, { delay });
-    c.text(x, 518, dates, { size: 16, fill: c.muted, delay });
+    c.text(x, y, value, { size: 28, bold: true, delay });
+    c.text(x + textWidth(value, 28) + 12, y, label, { size: phone ? 20 : 18, delay });
+    c.text(x, y + 24, dates, { size: phone ? 18 : 16, fill: c.muted, delay });
   });
   return c;
 }
 
-function projectsHeading() {
-  const c = new Card(1280, 45);
+function projectsHeading(phone) {
+  const c = new Card(phone ? PHONE : 1280, 45);
   const rnd = random(4);
   c.heading('10', 'PROJECTS');
-  for (let i = 0; i < 38; i++) c.body += `<path ${c.anim('pop', 0.3 + i * 0.03)} fill="${c.levels[Math.floor(rnd() * 5)]}" d="M${276 + i * 25.4} 11h14l-12 23h-14z"/>`;
+  for (let i = 0; i < Math.floor((c.w - 310) / 25.4); i++) c.body += `<path ${c.anim('pop', 0.3 + i * 0.03)} fill="${c.levels[Math.floor(rnd() * 5)]}" d="M${276 + i * 25.4} 11h14l-12 23h-14z"/>`;
   return c;
 }
 
-function project(p) {
-  const c = new Card(630, 232);
+function project(p, phone) {
+  const lines = phone ? wrap(p.description, 19, 440, 4) : wrap(p.description, 18, 460, 3);
+  const c = phone ? new Card(PHONE, 206 + lines.length * 28) : new Card(630, 232);
+  const edge = phone ? 20 : 32;
   c.body += `<path ${c.anim('wipe')} fill="${c.levels[3]}" d="M1 1h${r(textWidth(p.name, 24) + 44)}l-10 9H1z"/>`;
-  c.text(32, 58, fit(p.name, 24, 470), { size: 24, bold: true });
+  c.text(edge, 58, fit(p.name, 24, phone ? 330 : 470), { size: 24, bold: true });
   // A small mirrored pattern made from the repo name, like GitHub's default avatars.
   const hash = createHash('sha1').update(p.name).digest();
   for (let i = 0; i < 25; i++) {
     const x = i % 5;
     const y = Math.floor(i / 5);
     const byte = hash[y * 3 + Math.min(x, 4 - x)];
-    c.square(526 + x * 13, 42 + y * 13, 11, c.levels[byte % 2 ? 2 + (byte % 3) : 0], 'pop', 0.2 + (x + y) * 0.12);
+    c.square(c.w - 104 + x * 13, 42 + y * 13, 11, c.levels[byte % 2 ? 2 + (byte % 3) : 0], 'pop', 0.2 + (x + y) * 0.12);
   }
-  c.brackets(514, 30, 87, 87, 16, 1);
-  wrap(p.description, 18, 460, 3).forEach((line, i) => c.text(32, 96 + i * 27, line, { fill: c.muted, delay: 0.3 + i * 0.15 }));
-  c.square(32, 184, 14, p.languageColor, 'pop', 0.8, ` stroke="${c.muted}" stroke-opacity=".45"`);
-  c.text(54, 197, p.language, { size: 17, delay: 0.8 });
-  let x = 54 + textWidth(p.language, 17) + 20;
+  c.brackets(c.w - 116, 30, 87, 87, 16, 1);
+  lines.forEach((line, i) => c.text(edge, phone ? 148 + i * 28 : 96 + i * 27, line, { size: phone ? 19 : 18, fill: c.muted, delay: 0.3 + i * 0.15 }));
+  const [languageY, tagY, tagSize] = phone ? [105, c.h - 54, 17] : [197, 177, 15];
+  c.square(edge, languageY - 13, 14, p.languageColor, 'pop', 0.8, ` stroke="${c.muted}" stroke-opacity=".45"`);
+  c.text(edge + 22, languageY, p.language, { size: phone ? 19 : 17, delay: 0.8 });
+  let x = phone ? edge : 54 + textWidth(p.language, 17) + 20;
   p.tags.forEach((tag, i) => {
-    const w = textWidth(tag, 15) + 24;
-    if (x + w > 544) return console.warn(`No room for tag "${tag}" on ${p.name}`);
+    const w = textWidth(tag, tagSize) + 24;
+    if (x + w > c.w - 86) return console.warn(`No room for tag "${tag}" on ${p.name}`);
     c.body += `<g ${c.anim('pop', 1 + i * 0.15)}>`;
-    c.plate(x, 177, w, 28, c.levels[0], 8);
-    c.text(x + w / 2, 196, tag, { size: 15, anchor: 'middle' });
+    c.plate(x, tagY, w, tagSize + 13, c.levels[0], 8);
+    c.text(x + w / 2, tagY + tagSize + 4, tag, { size: tagSize, anchor: 'middle' });
     c.body += '</g>';
     x += w + 8;
   });
-  c.chevrons(556, 179, 1.4);
+  c.chevrons(c.w - 74, tagY + 2, 1.4);
   return c;
 }
 
-function link(l) {
+function link(l, phone) {
+  if (phone) { // three in a row, so the name goes under the icon
+    const c = new Card(154, 116);
+    c.body += `<g ${c.anim('wipe', 0.1)}><path fill="${c.levels[3]}" d="M1 1h128.8l23.2 23.2V60L1 72z"/>`;
+    c.icon(l.icon, 59, 15, 36, c.on);
+    c.body += '</g>';
+    c.text(77, 99, fit(l.label, 19, 140), { size: 19, bold: true, anchor: 'middle', delay: 0.4 });
+    return c;
+  }
   const c = new Card(410, 84);
   c.body += `<g ${c.anim('wipe', 0.1)}><path fill="${c.levels[3]}" d="M1 1h94l-30 82H17.8L1 66.2z"/>`;
   c.icon(l.icon, 22, 25, 34, c.on);
@@ -866,13 +1015,14 @@ function link(l) {
   return c;
 }
 
-function footer() {
-  const c = new Card(1280, 144);
+function footer(phone) {
+  const c = new Card(phone ? PHONE : 1280, 144);
+  const [left, squares] = phone ? [22, 18] : [32, 50];
   c.heading('11', '$ git push origin main');
-  for (let i = 0; i < 50; i++) c.square(39 + i * 24.4, 77, 6, c.levels[1]);
+  for (let i = 0; i < squares; i++) c.square(left + 7 + i * 24.4, 77, 6, c.levels[1]);
   c.drawSquares();
-  for (let i = 0; i < 50; i++) c.square(32 + i * 24.4, 70, 20, c.levels[1 + Math.floor(i / 12.5)], 'pop', 0.4 + i * 0.04);
-  c.text(44, 122, 'Everything up-to-date', { size: 20, fill: c.muted, delay: 2.5 });
+  for (let i = 0; i < squares; i++) c.square(left + i * 24.4, 70, 20, c.levels[1 + Math.floor(i / (squares / 4))], 'pop', 0.4 + i * 0.04);
+  c.text(left + 12, 122, 'Everything up-to-date', { size: 20, fill: c.muted, delay: 2.5 });
   return c;
 }
 
@@ -891,30 +1041,34 @@ async function main() {
   const cells = await photoCells(config.photo);
   const note = data.sample ? ' (sample data)' : '';
   const cards = {
-    header: [header(config, cells), `${config.name}, ${config.role}, ${config.location}`],
-    intro: [intro(config), config.intro],
-    about: [about(config), `About me: ${config.about.map((a) => `${a.message} (${a.date})`).join('; ')}`],
-    stack: [stack(config), `Stack: ${config.stack.map((s) => s.name).join(', ')}`],
-    featured: [featured(config.featured), `${config.featured.name}: ${config.featured.summary}. `
+    header: [header, [config, cells], `${config.name}, ${config.role}, ${config.location}`],
+    intro: [intro, [config], config.intro],
+    about: [about, [config], `About me: ${config.about.map((a) => `${a.message} (${a.date})`).join('; ')}`],
+    stack: [stack, [config], `Stack: ${config.stack.map((s) => s.name).join(', ')}`],
+    featured: [featured, [config.featured], `${config.featured.name}: ${config.featured.summary}. `
       + `${Object.entries(config.featured.modules).map(([name, { about, calls }]) => `${name} (${about}) calls ${Object.keys(calls).join(', ') || 'no other module'}`).join('; ')}. SQLite: ${config.featured.database}. Workers ${config.featured.workers}. `
       + `${config.featured.race.requests} requests at once for ${config.featured.race.stock} items: ${config.featured.race.stock} succeed. `
       + `${config.featured.tests.unit + config.featured.tests.endToEnd} backend tests.`],
-    decisions: [decisions(config.featured), `Design decisions. ${config.featured.decisions.map((d) => `${d.title}. Problem: ${d.problem} Decision: ${d.decision} Cost: ${d.cost}`).join(' ')} Still missing: ${config.featured.missing.join(', ')}.`],
-    stats: [stats(data), `GitHub stats${note}: ${statList(data).map(([l, n]) => `${n} ${l}`).join(', ')}`],
-    languages: [languages(data), `Languages${note}: ${languageSquares(data.languages).map((g) => `${g.name} ${g.squares}%`).join(', ')}`],
-    streak: [streak(data), `Last 12 months${note}: ${streakFacts(data).list.map((f) => `${f.value} ${f.label} (${f.dates})`).join(', ')}`],
-    projects: [projectsHeading(), 'Projects'],
-    ...Object.fromEntries(config.projects.map((p, i) => [fileName('project', p, i), [project(p), `${p.name}: ${p.description} ${p.language}. ${p.tags.join(', ')}`]])),
-    ...Object.fromEntries(config.links.map((l, i) => [fileName('link', l, i), [link(l), l.label]])),
-    footer: [footer(), 'git push origin main: Everything up-to-date'],
+    decisions: [decisions, [config.featured], `Design decisions. ${config.featured.decisions.map((d) => `${d.title}. Problem: ${d.problem} Decision: ${d.decision} Cost: ${d.cost}`).join(' ')} Still missing: ${config.featured.missing.join(', ')}.`],
+    stats: [stats, [data], `GitHub stats${note}: ${statList(data).map(([l, n]) => `${n} ${l}`).join(', ')}`],
+    languages: [languages, [data], `Languages${note}: ${languageSquares(data.languages).map((g) => `${g.name} ${g.squares}%`).join(', ')}`],
+    streak: [streak, [data], `Last 12 months${note}: ${streakFacts(data).list.map((f) => `${f.value} ${f.label} (${f.dates})`).join(', ')}`],
+    projects: [projectsHeading, [], 'Projects'],
+    ...Object.fromEntries(config.projects.map((p, i) => [fileName('project', p, i), [project, [p], `${p.name}: ${p.description} ${p.language}. ${p.tags.join(', ')}`]])),
+    ...Object.fromEntries(config.links.map((l, i) => [fileName('link', l, i), [link, [l], l.label]])),
+    footer: [footer, [], 'git push origin main: Everything up-to-date'],
   };
 
   await rm(here('cards/'), { recursive: true, force: true }); // drops cards that left the config
   await mkdir(here('cards/'), { recursive: true });
-  await Promise.all(Object.entries(cards).map(async ([name, [card, label]]) =>
-    writeFile(here(`cards/${name}.svg`), await card.svg(label))));
+  // On phones the second card of a pair comes right below the first one.
+  const firstOfPair = ['intro', 'stats', ...config.projects.map((p, i) => fileName('project', p, i)).filter((_, i) => i % 2 === 0)];
+  for (const phone of [false, true]) await Promise.all(Object.entries(cards).map(async ([name, [draw, args, label]]) =>
+    writeFile(here(`cards/${phone ? 'phone-' : ''}${name}.svg`), await draw(...args, phone).svg(label, phone && firstOfPair.includes(name) ? 26 : 0))));
 
-  const img = (name, width) => `<picture><img src="profile/cards/${name}.svg" width="${width}" alt="${esc(cards[name][1])}"></picture>`; // without <picture>, GitHub links the image to its own file
+  // Below 1012 pixels GitHub's README is at most as wide as a phone card likes. Only the three link buttons stay in one row.
+  const img = (name, width) => `<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-${name}.svg" width="${width === '32%' ? width : '100%'}">`
+    + `<img src="profile/cards/${name}.svg" width="${width}" alt="${esc(cards[name][2])}"></picture>`;
   const linked = (items, prefix, width) => items.map((item, i) => {
     const image = img(fileName(prefix, item, i), width);
     if (item.url) return `<a href="${esc(item.url)}">${image}</a>`;
@@ -937,7 +1091,7 @@ async function main() {
     ...rows(linked(config.links, 'link', '32%'), 3),
     row(img('footer', '100%')),
   ].join('\n\n') + '\n');
-  console.log(`Wrote ${Object.keys(cards).length} cards and README.md.`);
+  console.log(`Wrote ${Object.keys(cards).length} cards, each for computers and phones, and README.md.`);
 }
 
 if (import.meta.main) await main();

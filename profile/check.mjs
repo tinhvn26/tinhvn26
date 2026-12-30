@@ -35,6 +35,7 @@ await Promise.all(files.map(async (file) => {
   assert.match(svg, /prefers-color-scheme:dark/, file);
   for (const [, name] of svg.matchAll(/var\((--(?!at\b)\w+)\)/g)) assert.equal(svg.split(`${name}:#`).length, 3, `${file} needs ${name} in light and dark`);
   assert.match(svg, /<g class="back">/, `${file} has no circuit board`);
+  if (file.startsWith('phone-')) for (const [, size] of svg.matchAll(/font-size="([\d.]+)"/g)) assert.ok(size >= 16, `${file} has text of ${size}, too small on a phone`);
   const loop = Number(/animation:(\d+)s/.exec(svg)?.[1]);
   assert.ok(loop >= 10 && loop <= 14, `${file} loop is ${loop}s`);
   assert.doesNotMatch(svg, /animation-delay/, `${file} must run on one timeline, or it restarts before it is empty`);

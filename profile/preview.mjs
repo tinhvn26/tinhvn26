@@ -13,6 +13,7 @@ body{margin:0;display:flex;flex-wrap:wrap;font:16px/1.5 system-ui,sans-serif}
 section{flex:1 1 894px;min-width:0;padding:24px;box-sizing:border-box}
 h2{max-width:846px;margin:0 auto 16px;font-size:14px;text-transform:capitalize}
 article{max-width:846px;margin:auto} p{margin:0 0 16px} img{max-width:100%;vertical-align:middle}
+@media (max-width:1011px){article,h2{max-width:480px}}@media (max-width:767px){section{padding:24px 40px}}
 .light{color-scheme:light;background:#fff;color:#1f2328}.dark{color-scheme:dark;background:#0d1117;color:#f0f6fc}
 </style>${section('light')}${section('dark')}</html>`;
 }
