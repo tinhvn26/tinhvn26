@@ -23,7 +23,7 @@
 
 <p align="center">
 <picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-stats.svg" width="100%"><img src="profile/cards/stats.svg" width="49%" alt="GitHub stats: 532 commits, 14 PRs, 1 issues, 2 stars, 9 repos"></picture>
-<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-languages.svg" width="100%"><img src="profile/cards/languages.svg" width="49%" alt="Languages: TypeScript 57%, CSS 9%, JavaScript 8%, SCSS 8%, Less 7%, HTML 4%, Other 7%"></picture>
+<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-languages.svg" width="100%"><img src="profile/cards/languages.svg" width="49%" alt="Languages: TypeScript 56%, CSS 9%, JavaScript 8%, SCSS 8%, Less 7%, HTML 4%, Other 8%"></picture>
 </p>
 
 <p align="center">
