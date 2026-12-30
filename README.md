@@ -22,12 +22,12 @@
 </p>
 
 <p align="center">
-<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-stats.svg" width="100%"><img src="profile/cards/stats.svg" width="49%" alt="GitHub stats: 531 commits, 14 PRs, 1 issues, 2 stars, 9 repos"></picture>
+<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-stats.svg" width="100%"><img src="profile/cards/stats.svg" width="49%" alt="GitHub stats: 532 commits, 14 PRs, 1 issues, 2 stars, 9 repos"></picture>
 <picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-languages.svg" width="100%"><img src="profile/cards/languages.svg" width="49%" alt="Languages: TypeScript 57%, CSS 9%, JavaScript 8%, SCSS 8%, Less 7%, HTML 4%, Other 7%"></picture>
 </p>
 
 <p align="center">
-<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-streak.svg" width="100%"><img src="profile/cards/streak.svg" width="100%" alt="Last 12 months: 541 contributions (Dec 28, 2025 – Dec 30, 2026), 12 days current streak (Dec 19 – Dec 30), 17 days longest streak (May 5 – May 21)"></picture>
+<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-streak.svg" width="100%"><img src="profile/cards/streak.svg" width="100%" alt="Last 12 months: 542 contributions (Dec 28, 2025 – Dec 30, 2026), 12 days current streak (Dec 19 – Dec 30), 17 days longest streak (May 5 – May 21)"></picture>
 </p>
 
 <p align="center">
