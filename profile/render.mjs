@@ -893,7 +893,7 @@ const GROUND = {
 };
 
 function streak(data, phone) {
-  const c = phone ? new Card(PHONE, 828) : new Card(1280, 542);
+  const c = phone ? new Card(PHONE, 858) : new Card(1280, 542);
   const g = phone ? GROUND.phone : GROUND.wide;
   const { days } = data.calendar;
   const { longest, list } = streakFacts(data);
@@ -903,7 +903,7 @@ function streak(data, phone) {
   else c.text(32, 82, about, { size: 16, fill: c.muted });
   const offset = new Date(`${days[0].date}T00:00:00Z`).getUTCDay();
   const half = (week) => Math.floor(week / g.perRow);
-  const at = (week, weekday) => [0, 1].map((k) => [g.left, g.y + half(week) * 224][k] + (week % g.perRow) * g.week[k] + weekday * g.day[k]);
+  const at = (week, weekday) => [0, 1].map((k) => [g.left, g.y + half(week) * 254][k] + (week % g.perRow) * g.week[k] + weekday * g.day[k]);
   const [w, d] = [g.week, g.day].map((side) => side.map((n) => r(n * 0.86))); // the rest is the gap between days
   const top = (x, y) => `M${r(x)} ${r(y)}l${w} ${d} ${-w[0]} ${-w[1]}z`;
   const cells = days.map((entry, i) => ({ ...entry, i, week: Math.floor((i + offset) / 7), weekday: (i + offset) % 7 }));
@@ -947,7 +947,7 @@ function streak(data, phone) {
     c.text(Math.max(g.left + room, Math.min(middle, c.w - g.left - room)), ground - g.tallest - 36, label, { size, bold: true, fill: c.levels[4], anchor: 'middle', delay: 2.4 });
   }
   list.forEach(({ value, label, dates }, i) => {
-    const [x, y] = phone ? [20, 640 + i * 64] : [[350, 648, 952][i], 494];
+    const [x, y] = phone ? [20, 670 + i * 64] : [[350, 648, 952][i], 494];
     const delay = 0.4 + i * 0.4;
     c.text(x, y, value, { size: 28, bold: true, delay });
     c.text(x + textWidth(value, 28) + 12, y, label, { size: phone ? 20 : 18, delay });
