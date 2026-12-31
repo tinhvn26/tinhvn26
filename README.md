@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-stack.svg" width="100%"><img src="profile/cards/stack.svg" width="100%" alt="Stack: TypeScript, JavaScript, Node.js, NestJS, Next.js, Prisma, SQLite, MySQL, Python, scikit-learn, C#, C++, Docker, PHP, HTML5, CSS"></picture>
+<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-stack.svg" width="100%"><img src="profile/cards/stack.svg" width="100%" alt="Stack. Languages: TypeScript, JavaScript, Python, C#, C++, PHP, HTML5, CSS. Frameworks: NestJS, Next.js, scikit-learn. Database: Prisma, SQLite, MySQL. Tools: Node.js, Docker"></picture>
 </p>
 
 <p align="center">
@@ -22,12 +22,7 @@
 </p>
 
 <p align="center">
-<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-stats.svg" width="100%"><img src="profile/cards/stats.svg" width="49%" alt="GitHub stats: 536 commits, 14 PRs, 1 issues, 2 stars, 9 repos"></picture>
-<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-languages.svg" width="100%"><img src="profile/cards/languages.svg" width="49%" alt="Languages: TypeScript 57%, CSS 9%, JavaScript 8%, SCSS 8%, Less 7%, HTML 4%, Other 7%"></picture>
-</p>
-
-<p align="center">
-<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-streak.svg" width="100%"><img src="profile/cards/streak.svg" width="100%" alt="Last 12 months: 549 contributions (Dec 28, 2025 – Dec 31, 2026), 13 days current streak (Dec 19 – Dec 31), 17 days longest streak (May 5 – May 21)"></picture>
+<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-year.svg" width="100%"><img src="profile/cards/year.svg" width="100%" alt="Last 12 months: 552 contributions (Dec 28, 2025 – Dec 31, 2026), 13 days current streak (Dec 19 – Dec 31), 17 days longest streak (May 5 – May 21). In total: 539 commits, 14 PRs, 1 issues, 2 stars, 9 repos. Languages: TypeScript 57%, CSS 9%, JavaScript 8%, SCSS 8%, Less 7%, HTML 4%, Other 7%"></picture>
 </p>
 
 <p align="center">
