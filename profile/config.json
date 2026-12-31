@@ -17,22 +17,42 @@
   ],
   "intro": "I build back-end systems with NestJS and TypeScript. Right now I am building Marketplace, a multi-vendor shop, and learning how to keep orders and stock correct.",
   "stack": [
-    { "name": "TypeScript", "icon": "typescript" },
-    { "name": "JavaScript", "icon": "javascript" },
-    { "name": "Node.js", "icon": "nodedotjs" },
-    { "name": "NestJS", "icon": "nestjs" },
-    { "name": "Next.js", "icon": "nextdotjs" },
-    { "name": "Prisma", "icon": "prisma" },
-    { "name": "SQLite", "icon": "sqlite" },
-    { "name": "MySQL", "icon": "mysql" },
-    { "name": "Python", "icon": "python" },
-    { "name": "scikit-learn", "icon": "scikitlearn" },
-    { "name": "C#", "icon": "csharp" },
-    { "name": "C++", "icon": "cplusplus" },
-    { "name": "Docker", "icon": "docker" },
-    { "name": "PHP", "icon": "php" },
-    { "name": "HTML5", "icon": "html5" },
-    { "name": "CSS", "icon": "css" }
+    {
+      "group": "Languages",
+      "tools": [
+        { "name": "TypeScript", "icon": "typescript" },
+        { "name": "JavaScript", "icon": "javascript" },
+        { "name": "Python", "icon": "python" },
+        { "name": "C#", "icon": "csharp" },
+        { "name": "C++", "icon": "cplusplus" },
+        { "name": "PHP", "icon": "php" },
+        { "name": "HTML5", "icon": "html5" },
+        { "name": "CSS", "icon": "css" }
+      ]
+    },
+    {
+      "group": "Frameworks",
+      "tools": [
+        { "name": "NestJS", "icon": "nestjs" },
+        { "name": "Next.js", "icon": "nextdotjs" },
+        { "name": "scikit-learn", "icon": "scikitlearn" }
+      ]
+    },
+    {
+      "group": "Database",
+      "tools": [
+        { "name": "Prisma", "icon": "prisma" },
+        { "name": "SQLite", "icon": "sqlite" },
+        { "name": "MySQL", "icon": "mysql" }
+      ]
+    },
+    {
+      "group": "Tools",
+      "tools": [
+        { "name": "Node.js", "icon": "nodedotjs" },
+        { "name": "Docker", "icon": "docker" }
+      ]
+    }
   ],
   "featured": {
     "name": "Marketplace",

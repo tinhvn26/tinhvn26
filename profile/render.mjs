@@ -531,28 +531,47 @@ function about({ about: commits }, phone) {
   return c;
 }
 
-function stack({ stack: tools }, phone) {
-  const rows = Math.ceil(tools.length / (phone ? 2 : 8));
-  const c = phone ? new Card(PHONE, 68 + rows * 76 + 12) : new Card(1280, 76 + rows * 154 + 16);
+// One panel per kind of tool, every logo on a raised block.
+function stack({ stack: groups }, phone) {
+  const c = new Card(phone ? PHONE : 1280, 0);
+  const [left, block, cut, size, high] = phone ? [20, 66, 12, 17, 118] : [32, 88, 16, 18, 150];
   c.heading('04', 'STACK');
-  tools.forEach(({ name, icon }, i) => {
-    c.body += `<g ${c.anim('flip', 0.2 + i * 0.13)}>`;
-    if (phone) { // two columns, the name next to the icon
-      const [x, y] = [20 + (i % 2) * 226, 68 + Math.floor(i / 2) * 76];
-      c.plate(x, y, 214, 64, c.levels[0], 14);
-      c.body += `<path fill="${c.levels[3]}" d="M${x + 200} ${y}l14 14h-7l-14-14zM${x} ${y + 50}l14 14h7l-21-21z"/>`;
-      c.icon(icon, x + 18, y + 15, 34);
-      c.text(x + 64, y + 39, fit(name, 19, 142), { size: 19 });
-    } else {
-      const [x, y] = [32 + (i % 8) * 154, 76 + Math.floor(i / 8) * 154];
-      c.plate(x, y, 138, 138, c.levels[0], 20);
-      c.body += `<path fill="${c.levels[3]}" d="M${x + 118} ${y}l20 20h-8l-20-20zM${x} ${y + 118}l20 20h8l-28-28z"/>`;
-      c.text(x + 12, y + 24, String(i + 1).padStart(2, '0'), { size: 14, fill: c.muted });
-      c.icon(icon, x + 45, y + 34, 48);
-      c.text(x + 69, y + 114, fit(name, 16, 130), { size: 16, anchor: 'middle' });
+  const rows = []; // on computers small groups share a row of up to 8 tools
+  for (const { group, tools } of groups) {
+    const panel = { group, tools, cols: phone && tools.length > 4 ? Math.ceil(tools.length / 2) : tools.length };
+    const row = rows.at(-1);
+    if (!phone && row && [...row, panel].reduce((sum, { cols }) => sum + cols, 0) <= 8) row.push(panel);
+    else rows.push([panel]);
+  }
+  let y = phone ? 62 : 68;
+  let shown = 0;
+  for (const row of rows) {
+    const cell = (c.w - 2 * left - 16 * (row.length - 1)) / row.reduce((sum, { cols }) => sum + cols, 0);
+    const h = 54 + Math.max(...row.map(({ tools, cols }) => Math.ceil(tools.length / cols))) * high;
+    let x = left;
+    for (const { group, tools, cols } of row) {
+      const w = cols * cell;
+      const delay = (i) => 0.4 + (shown + i) * 0.12;
+      c.body += `<g ${c.anim('wipe', delay(-1))}>`;
+      c.plate(x, y, w, h, c.levels[0], cut);
+      c.body += `<path fill="${c.levels[2]}" d="M${r(x)} ${y}h${r(w - cut)}l${cut} ${cut}v${42 - cut}h${r(-w)}z"/>`;
+      c.text(x + 16, y + 28, group.toUpperCase(), { size: 20, bold: true });
+      c.body += '</g>';
+      tools.forEach((tool, i) => c.square(x + w - 14 - (tools.length - i) * 18, y + 15, 12, c.levels[4], 'pop', delay(i)));
+      tools.forEach(({ name, icon }, i) => {
+        const middle = x + ((i % cols) + 0.5) * cell;
+        const [bx, by] = [middle - block / 2 - 4, y + 60 + Math.floor(i / cols) * high];
+        c.body += `<g ${c.anim('flip', delay(i))}><path fill="${c.sides[2]}" d="${plate(bx, by, block + 8, block + 8, cut + 8)}"/><path fill="${c.levels[3]}" d="${plate(bx, by, block, block, cut)}"/>`;
+        c.icon(icon, bx + block * 0.16, by + block * 0.16, block * 0.68, c.on);
+        c.text(middle, by + block + 8 + size + 8, fit(name, size, cell - 6), { size, bold: true, anchor: 'middle' });
+        c.body += '</g>';
+      });
+      shown += tools.length;
+      x += w + 16;
     }
-    c.body += '</g>';
-  });
+    y += h + 16;
+  }
+  c.h = y + 8;
   return c;
 }
 
@@ -830,42 +849,6 @@ function decisions({ decisions: list, missing }, phone) {
 
 const statList = (d) => [['commits', d.commits], ['PRs', d.pullRequests], ['issues', d.issues], ['stars', d.stars], ['repos', d.repos]];
 
-function stats(data, phone) {
-  const c = phone ? new Card(PHONE, 372) : new Card(630, 400);
-  const [edge, left, pitch, size, gap] = phone ? [20, 118, 16, 13, 56] : [32, 130, 22, 18, 60];
-  c.heading('07', 'STATS', data);
-  c.text(228, 29, 'log scale', { size: phone ? 17 : 15, fill: c.muted });
-  const list = statList(data);
-  const scale = Math.log(Math.max(...list.map(([, n]) => n))) || 1;
-  list.forEach(([label, n], i) => {
-    const y = 80 + i * gap;
-    const on = n > 0 ? Math.round(1 + (Math.log(n) / scale) * 15) : 0;
-    c.text(edge, y + (phone ? 22 : 27), label, { size: phone ? 20 : 18, fill: c.muted });
-    for (let k = 0; k < 16; k++) for (let row = 0; row < 2; row++) // empty cells stay small, so the bar itself stands out
-      c.square(...(k < on ? [left + k * pitch, y + row * pitch, size, c.levels[2 + Math.floor(k / 5.4)]] : [left + size / 2 - 3 + k * pitch, y + size / 2 - 3 + row * pitch, 6, c.levels[1]]), 'pop', 0.2 + i * 0.15 + k * 0.08);
-    c.text(c.w - edge, y + (phone ? 24 : 30), n.toLocaleString('en-US'), { size: 26, bold: true, anchor: 'end', delay: 0.4 + i * 0.15 + on * 0.08 });
-  });
-  return c;
-}
-
-function languages(data, phone) {
-  const groups = languageSquares(data.languages);
-  const c = phone ? new Card(PHONE, 226 + Math.ceil(groups.length / 2) * 38) : new Card(630, 400);
-  c.heading('08', 'LANGUAGES', data);
-  const [edge, top, perRow, pitch] = phone ? [20, 72, 20, 22] : [32, 84, 10, 28];
-  const squares = groups.flatMap((g) => Array(g.squares).fill(g.color ?? c.muted));
-  for (let i = 0; i < 100; i++) // the thin outline keeps very dark language colours visible
-    c.square(edge + (i % perRow) * pitch, top + Math.floor(i / perRow) * pitch, pitch - 4, squares[i] ?? c.levels[0], 'pop', 0.2 + i * 0.022, ` stroke="${c.muted}" stroke-opacity=".45"`);
-  groups.forEach((g, i) => {
-    const [left, right, y] = phone ? [20 + (i % 2) * 238, 222 + (i % 2) * 238, 220 + Math.floor(i / 2) * 38] : [338, 598, 104 + i * 40];
-    const delay = 0.3 + i * 0.25;
-    c.square(left, y - 14, 16, g.color ?? c.muted, 'pop', delay, ` stroke="${c.muted}" stroke-opacity=".45"`);
-    c.text(left + 26, y, fit(g.name, 18, right - left - 80), { delay });
-    c.text(right, y, `${g.squares}%`, { fill: c.muted, anchor: 'end', delay });
-  });
-  return c;
-}
-
 const day = (date, options) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', ...options });
 const plural = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
@@ -885,81 +868,138 @@ function streakFacts({ calendar: { days, total } }) {
   };
 }
 
-// The year seen from above: weeks run to the right and away, the days of a week come towards you.
+// The year from above, corner to corner: weeks run down to the right, the days of a week down to the left.
 // On phones it is cut into two halves, one below the other.
 const GROUND = {
-  wide: { week: [21, -4.5], day: [10, 9.5], tallest: 105, left: 32, y: 430, perRow: 54 },
-  phone: { week: [14.2, -3], day: [8, 7.6], tallest: 80, left: 20, y: 302, perRow: 27 },
+  wide: { a: 19.6, left: 172, tallest: 118, perRow: 54 },
+  phone: { a: 12.9, left: 110, tallest: 84, perRow: 27 },
 };
 
-function streak(data, phone) {
-  const c = phone ? new Card(PHONE, 858) : new Card(1280, 542);
-  const g = phone ? GROUND.phone : GROUND.wide;
+function year(data, phone) {
+  const c = new Card(phone ? PHONE : 1280, 0);
+  const { a, left, tallest, perRow } = phone ? GROUND.phone : GROUND.wide;
   const { days } = data.calendar;
   const { longest, list } = streakFacts(data);
-  c.heading('09', 'LAST 12 MONTHS', data);
+  c.heading('07', 'LAST 12 MONTHS', data);
   const about = 'One block a day. The taller, the more contributions.';
   if (phone) wrap(about, 18, 440, 2).forEach((line, i) => c.text(20, 76 + i * 25, line, { fill: c.muted }));
-  else c.text(32, 82, about, { size: 16, fill: c.muted });
+  else c.text(350, 28, about, { size: 16, fill: c.muted });
+
   const offset = new Date(`${days[0].date}T00:00:00Z`).getUTCDay();
-  const half = (week) => Math.floor(week / g.perRow);
-  const at = (week, weekday) => [0, 1].map((k) => [g.left, g.y + half(week) * 254][k] + (week % g.perRow) * g.week[k] + weekday * g.day[k]);
-  const [w, d] = [g.week, g.day].map((side) => side.map((n) => r(n * 0.86))); // the rest is the gap between days
-  const top = (x, y) => `M${r(x)} ${r(y)}l${w} ${d} ${-w[0]} ${-w[1]}z`;
-  const cells = days.map((entry, i) => ({ ...entry, i, week: Math.floor((i + offset) / 7), weekday: (i + offset) % 7 }));
+  const most = Math.max(...days.map(({ count }) => count));
+  const cells = days.map(({ date, count, level }, i) => {
+    const [week, weekday] = [Math.floor((i + offset) / 7), (i + offset) % 7];
+    const half = Math.floor(week / perRow);
+    const h = count && r(Math.max(6, Math.sqrt(count / most) * tallest)); // a square root, so quiet days still show next to a very busy one
+    return { i, date, count, level, week, weekday, half, h, x: left + (week % perRow - weekday) * a, y: 128 + half * 230 + (week % perRow + weekday) * a / 2 };
+  });
+  const peak = cells.findLast(({ count }) => count && count === most);
+  const label = peak && `PEAK ${most} · ${day(peak.date)}`;
+  const room = phone || !peak ? 0 : textWidth(label, 17) / 2;
+  const labelX = peak && Math.max(24 + room, Math.min(peak.x, c.w - 24 - room));
+  const roof = Math.min(...cells.filter(({ x, h }) => h && Math.abs(x - labelX) < room + a).map(({ y, h }) => y - h)); // the label stays above the days next to the peak
+  // Tall days near the start of the year, or below the radar, need more room above them: then the year moves down.
+  const above = (right) => (phone ? 114 : right > 890 ? 384 : 50);
+  const down = Math.ceil(Math.max(0, ...cells.filter(({ h }) => h).map(({ x, y, h }) => above(x + a) - y + h), room && above(labelX + room) - roof + 58));
+  for (const cell of cells) cell.y += down;
+
+  const [ta, tb] = [r(a * 0.9), r(a * 0.45)]; // the rest is the gap between days
+  const top = (x, y) => `M${r(x)} ${r(y)}l${ta} ${tb} ${-ta} ${tb} ${-ta} ${-tb}z`;
   const floor = new Map(); // days that appear together are one shape, which is much cheaper to draw
-  for (const { date, week, weekday } of cells) {
-    const [left, middle] = at(week, weekday);
-    c.solids.push([left - 8, middle - 14, left + 40, middle + 20]);
+  for (const { date, week, weekday, x, y, h } of cells) {
+    c.solids.push([x - a - 8, y - h - 14, x + a + 8, y + a + 8]);
     const move = c.anim('fade', Math.round(week * 0.3 + weekday / 3) * 0.06);
-    floor.set(move, (floor.get(move) ?? '') + top(left, middle));
-    if (date.endsWith('-01')) {
-      const [x, y] = at(week, 0).map((n, k) => n + 7 * g.day[k]);
-      const month = day(date, { day: undefined });
-      const size = phone ? 17 : 14;
-      c.text(Math.min(x, c.w - 12 - textWidth(month, size)), y + 18, month, { size, fill: c.muted, delay: week * 0.018 });
-    }
+    floor.set(move, (floor.get(move) ?? '') + top(x, y));
+    if (date.endsWith('-01')) c.text(Math.max(14, x - (7 - weekday) * a - 14), y + (7 - weekday) * a / 2 + 28, day(date, { day: undefined }), { size: phone ? 17 : 15, fill: c.muted, delay: week * 0.018 });
   }
   for (const [move, d] of floor) c.body += `<path ${move} fill="${c.levels[0]}" d="${d}"/>`;
-  const most = Math.max(...days.map(({ count }) => count));
-  const blocks = cells.filter(({ count }) => count).sort((a, b) => half(a.week) - half(b.week) || b.week - a.week || a.weekday - b.weekday); // far to near, so near ones cover far ones
-  for (const { i, count, level, week, weekday } of blocks) {
-    const h = r(Math.max(4, (count / most) * g.tallest));
-    const [x, ground] = at(week, weekday);
+  for (const { i, level, week, weekday, h, x, y: ground } of cells.filter((cell) => cell.h).sort((p, q) => p.half - q.half || p.week + p.weekday - q.week - q.weekday)) { // far to near, so near ones cover far ones
     const y = ground - h;
-    c.solids.push([x - 8, y - 14, x + 40, ground]);
-    c.body += `<g ${c.anim('grow', 0.4 + week * 0.02 + weekday * 0.02)}><path fill="${c.levels[level]}" d="M${r(x)} ${r(y)}l${w} ${d}v${h}l${-w[0]} ${-w[1]} ${-d[0]} ${-d[1]}z"/>`
-      + `<path fill="${c.sides[level - 1]}" fill-opacity=".5" d="M${r(x + d[0])} ${r(y + d[1])}l${w}v${h}l${-w[0]} ${-w[1]}z"/>`
-      + `<path fill="${c.sides[level - 1]}" d="M${r(x)} ${r(y)}l${d}v${h}l${-d[0]} ${-d[1]}z"/></g>`;
+    c.body += `<g ${c.anim('grow', 0.4 + week * 0.02 + weekday * 0.02)}><path fill="${c.levels[level]}" d="M${r(x)} ${r(y)}l${ta} ${tb}v${h}l${-ta} ${tb} ${-ta} ${-tb}v${-h}z"/>`
+      + `<path fill="${c.sides[level - 1]}" d="M${r(x - ta)} ${r(y + tb)}l${ta} ${tb}v${h}l${-ta} ${-tb}z"/>`
+      + `<path fill="${c.sides[level - 1]}" fill-opacity=".5" d="M${r(x)} ${r(y + 2 * tb)}l${ta} ${-tb}v${h}l${-ta} ${tb}z"/></g>`;
     if (longest && i >= longest.start && i <= longest.end) {
       const delay = 1.7 + (i - longest.start) * Math.min(0.1, 1.2 / (longest.end - longest.start + 1));
       c.body += `<path ${c.anim('lit', delay)} fill="${c.levels[4]}" stroke="${c.ink}" stroke-width="1.5" stroke-linejoin="round" d="${top(x, y)}"/>`;
     }
   }
-  const peak = cells.findLast(({ count }) => count && count === most);
-  if (peak) {
-    const [x, ground] = at(peak.week, peak.weekday);
-    const label = `PEAK ${most} · ${day(peak.date)}`;
-    const size = phone ? 18 : 16;
-    const middle = x + (w[0] + d[0]) / 2;
-    const room = textWidth(label, size) / 2;
-    for (let n = 0; n < 3; n++) c.square(middle - 2, ground - g.tallest - 10 - n * 8, 4, c.levels[4], 'pop', 2.4 - n * 0.05);
-    c.text(Math.max(g.left + room, Math.min(middle, c.w - g.left - room)), ground - g.tallest - 36, label, { size, bold: true, fill: c.levels[4], anchor: 'middle', delay: 2.4 });
+  if (room) {
+    for (let y = peak.y - tallest - 14; y > down + roof - 36; y -= 8) c.square(peak.x - 2, y, 4, c.levels[4], 'pop', 2.4);
+    c.text(labelX, down + roof - 42, label, { size: 17, bold: true, fill: c.levels[4], anchor: 'middle', delay: 2.4 });
   }
-  list.forEach(({ value, label, dates }, i) => {
-    const [x, y] = phone ? [20, 670 + i * 64] : [[350, 648, 952][i], 494];
+
+  // No room for the label between the two halves on phones, so the peak joins the list there.
+  const facts = phone && peak ? [...list, { value: most.toLocaleString('en-US'), label: 'on the best day', dates: day(peak.date) }] : list;
+  facts.forEach(({ value, label, dates }, i) => {
+    const [x, y, size] = phone ? [20, down + 590 + i * 64, 28] : [[32, 400, 720][i], down + 772, 32];
     const delay = 0.4 + i * 0.4;
-    c.text(x, y, value, { size: 28, bold: true, delay });
-    c.text(x + textWidth(value, 28) + 12, y, label, { size: phone ? 20 : 18, delay });
-    c.text(x, y + 24, dates, { size: phone ? 18 : 16, fill: c.muted, delay });
+    c.text(x, y, value, { size, bold: true, fill: i ? c.ink : c.levels[4], delay });
+    c.text(x + textWidth(value, size) + 12, y, label, { size: phone ? 20 : 18, delay });
+    c.text(x, y + (phone ? 24 : 26), dates, { size: phone ? 18 : 16, fill: c.muted, delay });
   });
+  if (phone) {
+    const y = down + 590 + facts.length * 64;
+    radar(c, data, 240, y + 170);
+    languageRing(c, data, 118, y + 440, 15, [240, 460]);
+    c.h = y + 564;
+  } else {
+    radar(c, data, 1040, 238);
+    languageRing(c, data, 166, down + 586, 18.5, [330, 524]);
+    c.h = down + 826;
+  }
   return c;
+}
+
+// Every ring is ten times the one inside it.
+function radar(c, data, middleX, middleY) {
+  const R = 124;
+  const list = statList(data);
+  const rings = Math.max(4, Math.ceil(Math.log10(Math.max(1, ...list.map(([, n]) => n)))) + 1);
+  const point = (i, part) => {
+    const angle = (i / list.length) * 2 * Math.PI;
+    return [r(middleX + Math.sin(angle) * R * part), r(middleY - Math.cos(angle) * R * part)];
+  };
+  const shape = (part) => `M${list.map((_, i) => point(i, part(i)).join(' ')).join('L')}z`;
+  const reach = (i) => (list[i][1] ? (Math.log10(list[i][1]) + 1) / rings : 0);
+  c.solids.push([middleX - R - 20, middleY - R - 20, middleX + R + 20, middleY + R]);
+  for (let ring = 1; ring <= rings; ring++) c.body += `<path ${c.anim('lock', 0.3 + ring * 0.12)} fill="none" stroke="${c.levels[ring === rings ? 2 : 1]}" stroke-width="2" stroke-dasharray="${ring === rings ? 6 : 4} 6" d="${shape(() => ring / rings)}"/>`;
+  c.body += `<path ${c.anim('fade', 0.4)} fill="none" stroke="${c.levels[1]}" stroke-width="2" d="${list.map((_, i) => `M${middleX} ${middleY}L${point(i, 1).join(' ')}`).join('')}"/>`;
+  c.body += `<g ${c.anim('pop', 1.2)}><path fill="${c.levels[3]}" fill-opacity=".38" d="${shape(reach)}"/><path fill="none" stroke="${c.levels[3]}" stroke-width="4" stroke-linejoin="round" d="${shape(reach)}"/></g>`;
+  list.forEach(([label, n], i) => {
+    const [x, y] = point(i, reach(i));
+    const [edgeX, edgeY] = point(i, 1);
+    const delay = 0.6 + i * 0.12;
+    c.square(x - 6, y - 6, 12, c.levels[4], 'pop', 1.5 + i * 0.1);
+    const [textX, textY, anchor] = i ? [edgeX + (edgeX > middleX ? 16 : -16), edgeY + (edgeY > middleY ? 14 : -4), edgeX > middleX ? undefined : 'end'] : [middleX, edgeY - 34, 'middle'];
+    c.text(textX, textY, n.toLocaleString('en-US'), { size: 24, bold: true, anchor, delay });
+    c.text(textX, textY + 21, label, { size: 17, fill: c.muted, anchor, delay });
+  });
+  c.text(middleX, middleY + R, 'log scale', { size: 16, fill: c.muted, anchor: 'middle' });
+}
+
+// 100 squares, one per percent, clockwise from the top.
+function languageRing(c, data, middleX, middleY, pitch, [left, right]) {
+  const groups = languageSquares(data.languages);
+  const colors = groups.flatMap((g) => Array(g.squares).fill(g.color ?? c.muted));
+  const outline = ` stroke="${c.muted}" stroke-opacity=".45"`; // keeps very dark language colours visible
+  const spots = [];
+  for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) if (x * x + y * y >= 13 && x * x + y * y <= 41) spots.push([x, y]); // exactly 100
+  const turn = ([x, y]) => (Math.atan2(x, -y) + 2 * Math.PI) % (2 * Math.PI);
+  spots.sort((p, q) => turn(p) - turn(q) || Math.hypot(...p) - Math.hypot(...q))
+    .forEach(([x, y], i) => c.square(middleX + (x - 0.43) * pitch, middleY + (y - 0.43) * pitch, pitch * 0.86, colors[i] ?? c.levels[0], 'pop', 0.3 + i * 0.02, outline));
+  groups.forEach((g, i) => {
+    const y = middleY + 6 + (i - (groups.length - 1) / 2) * 31;
+    const delay = 0.3 + i * 0.2;
+    c.square(left, y - 14, 16, g.color ?? c.muted, 'pop', delay, outline);
+    c.text(left + 26, y, fit(g.name, 18, right - left - 80), { delay });
+    c.text(right, y, `${g.squares}%`, { fill: c.muted, anchor: 'end', delay });
+  });
 }
 
 function projectsHeading(phone) {
   const c = new Card(phone ? PHONE : 1280, 45);
   const rnd = random(4);
-  c.heading('10', 'PROJECTS');
+  c.heading('08', 'PROJECTS');
   for (let i = 0; i < Math.floor((c.w - 310) / 25.4); i++) c.body += `<path ${c.anim('pop', 0.3 + i * 0.03)} fill="${c.levels[Math.floor(rnd() * 5)]}" d="M${276 + i * 25.4} 11h14l-12 23h-14z"/>`;
   return c;
 }
@@ -1018,7 +1058,7 @@ function link(l, phone) {
 function footer(phone) {
   const c = new Card(phone ? PHONE : 1280, 144);
   const [left, squares] = phone ? [22, 18] : [32, 50];
-  c.heading('11', '$ git push origin main');
+  c.heading('09', '$ git push origin main');
   for (let i = 0; i < squares; i++) c.square(left + 7 + i * 24.4, 77, 6, c.levels[1]);
   c.drawSquares();
   for (let i = 0; i < squares; i++) c.square(left + i * 24.4, 70, 20, c.levels[1 + Math.floor(i / (squares / 4))], 'pop', 0.4 + i * 0.04);
@@ -1044,15 +1084,14 @@ async function main() {
     header: [header, [config, cells], `${config.name}, ${config.role}, ${config.location}`],
     intro: [intro, [config], config.intro],
     about: [about, [config], `About me: ${config.about.map((a) => `${a.message} (${a.date})`).join('; ')}`],
-    stack: [stack, [config], `Stack: ${config.stack.map((s) => s.name).join(', ')}`],
+    stack: [stack, [config], `Stack. ${config.stack.map(({ group, tools }) => `${group}: ${tools.map((t) => t.name).join(', ')}`).join('. ')}`],
     featured: [featured, [config.featured], `${config.featured.name}: ${config.featured.summary}. `
       + `${Object.entries(config.featured.modules).map(([name, { about, calls }]) => `${name} (${about}) calls ${Object.keys(calls).join(', ') || 'no other module'}`).join('; ')}. SQLite: ${config.featured.database}. Workers ${config.featured.workers}. `
       + `${config.featured.race.requests} requests at once for ${config.featured.race.stock} items: ${config.featured.race.stock} succeed. `
       + `${config.featured.tests.unit + config.featured.tests.endToEnd} backend tests.`],
     decisions: [decisions, [config.featured], `Design decisions. ${config.featured.decisions.map((d) => `${d.title}. Problem: ${d.problem} Decision: ${d.decision} Cost: ${d.cost}`).join(' ')} Still missing: ${config.featured.missing.join(', ')}.`],
-    stats: [stats, [data], `GitHub stats${note}: ${statList(data).map(([l, n]) => `${n} ${l}`).join(', ')}`],
-    languages: [languages, [data], `Languages${note}: ${languageSquares(data.languages).map((g) => `${g.name} ${g.squares}%`).join(', ')}`],
-    streak: [streak, [data], `Last 12 months${note}: ${streakFacts(data).list.map((f) => `${f.value} ${f.label} (${f.dates})`).join(', ')}`],
+    year: [year, [data], `Last 12 months${note}: ${streakFacts(data).list.map((f) => `${f.value} ${f.label} (${f.dates})`).join(', ')}. `
+      + `In total: ${statList(data).map(([l, n]) => `${n} ${l}`).join(', ')}. Languages: ${languageSquares(data.languages).map((g) => `${g.name} ${g.squares}%`).join(', ')}`],
     projects: [projectsHeading, [], 'Projects'],
     ...Object.fromEntries(config.projects.map((p, i) => [fileName('project', p, i), [project, [p], `${p.name}: ${p.description} ${p.language}. ${p.tags.join(', ')}`]])),
     ...Object.fromEntries(config.links.map((l, i) => [fileName('link', l, i), [link, [l], l.label]])),
@@ -1062,7 +1101,7 @@ async function main() {
   await rm(here('cards/'), { recursive: true, force: true }); // drops cards that left the config
   await mkdir(here('cards/'), { recursive: true });
   // On phones the second card of a pair comes right below the first one.
-  const firstOfPair = ['intro', 'stats', ...config.projects.map((p, i) => fileName('project', p, i)).filter((_, i) => i % 2 === 0)];
+  const firstOfPair = ['intro', ...config.projects.map((p, i) => fileName('project', p, i)).filter((_, i) => i % 2 === 0)];
   for (const phone of [false, true]) await Promise.all(Object.entries(cards).map(async ([name, [draw, args, label]]) =>
     writeFile(here(`cards/${phone ? 'phone-' : ''}${name}.svg`), await draw(...args, phone).svg(label, phone && firstOfPair.includes(name) ? 26 : 0))));
 
@@ -1084,8 +1123,7 @@ async function main() {
     row(img('stack', '100%')),
     row(`<a href="${esc(config.featured.url)}">${img('featured', '100%')}</a>`),
     row(img('decisions', '100%')),
-    row(img('stats', '49%'), img('languages', '49%')),
-    row(img('streak', '100%')),
+    row(img('year', '100%')),
     row(img('projects', '100%')),
     ...rows(linked(config.projects, 'project', '49%'), 2),
     ...rows(linked(config.links, 'link', '32%'), 3),
