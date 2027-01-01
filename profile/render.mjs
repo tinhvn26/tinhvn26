@@ -34,14 +34,15 @@ const variables = ({ levels, sides, photo, ...rest }) => 'svg{' + [
   ...Object.entries(rest), ...levels.map((v, i) => [`l${i}`, v]), ...sides.map((v, i) => [`s${i}`, v]), ...ramp(photo, 7).map((v, i) => [`p${i}`, v]),
 ].map(([name, value]) => `--${name}:${value}`).join(';') + '}';
 
-const LOOP = 14; // seconds
+const BEAT = 14; // seconds: small effects such as the glitch come back this often while a card is standing
+const LOOP = 5 * BEAT; // a card builds, stands for about a minute and clears; whole beats, so the effects never run on an empty card
 const CSS = `${variables(THEMES.light)}@media (prefers-color-scheme:dark){${variables(THEMES.dark)}}
 .pop,.flip,.lit,.grow,.lock,.wipe{transform-box:fill-box;transform-origin:center}
 .grow{transform-origin:bottom}.wipe{transform-origin:left}
 .early,.pulse,.scan,.run,.flow,.rise,.wave,.ghostA,.ghostB{opacity:0}
 .wave rect{width:27px;height:27px}
 @media (prefers-reduced-motion:no-preference){
-.pop,.flip,.lit,.grow,.lock,.wipe,.fade,.early,.pulse,.scan,.run{animation:${LOOP}s ease-in-out infinite}
+.pop,.flip,.lit,.grow,.lock,.wipe,.fade,.early,.pulse,.scan,.run{animation:${LOOP}s ease-in-out infinite}.pulse,.scan,.run{animation-duration:${BEAT}s}
 .flow{animation:flow 4s linear var(--at) infinite}.rise{animation:rise 8s linear var(--at) infinite}.wave{animation:wave 7s ease-in-out var(--at) infinite}
 @keyframes wave{0%,46%,100%{opacity:0}23%{opacity:1}}
 @keyframes flow{0%{opacity:1;stroke-dashoffset:360}100%{opacity:1;stroke-dashoffset:0}}
@@ -49,16 +50,16 @@ const CSS = `${variables(THEMES.light)}@media (prefers-color-scheme:dark){${vari
 ${['A', 'B'].map((side, i) => glitch(side, i ? -1 : 1)).join('\n')}
 }`;
 
-// Twice per loop, for a third of a second: slices jump sideways and the name gets two shadows.
+// Twice per beat, for a third of a second: slices jump sideways and the name gets two shadows.
 function glitch(side, way) {
   const jumps = (still, jump) => [34, 58].map((at) => `${at}%{${jump(14 * way)}}${at + 0.8}%{${jump(-8 * way)}}${at + 1.6}%{${jump(5 * way)}}${at + 2.4}%{${still}}`).join('');
   return `@keyframes slip${side}{0%,100%{transform:none}${jumps('transform:none', (x) => `transform:translateX(${x}px)`)}}`
     + `@keyframes ghost${side}{0%,100%{opacity:0}${jumps('opacity:0', (x) => `opacity:.8;transform:translate(${x}px,${way * 3}px)`)}}`
-    + `.slip${side}{animation:slip${side} ${LOOP}s step-end infinite}.ghost${side}{animation:ghost${side} ${LOOP}s step-end infinite}`;
+    + `.slip${side}{animation:slip${side} ${BEAT}s step-end infinite}.ghost${side}{animation:ghost${side} ${BEAT}s step-end infinite}`;
 }
 
-// How things appear: [percent of the loop after their start, style]. They leave with the same move played backwards,
-// last in, first out, from 76% to 96% of the loop. Starts are part of the keyframes, not an animation-delay: with
+// How things appear: [percent of a beat after their start, style]. They leave with the same move played backwards,
+// last in, first out, from 76% to 96% of the last beat. Starts are part of the keyframes, not an animation-delay: with
 // delays the first squares would come back before the last ones have left.
 const MOVES = {
   pop: [[0, 'opacity:0;transform:scale(0)'], [2.5, 'opacity:1;transform:scale(1.15)'], [4, 'opacity:1;transform:none']],
@@ -78,14 +79,15 @@ const MOVES = {
 const seeThrough = (css) => css.replace(/(?<![-\w])opacity:([\d.]+)/g, 'fill-opacity:$1;stroke-opacity:$1');
 const leavesByItself = (kind) => MOVES[kind].at(-1)[1].startsWith('opacity:0'); // "early", "pulse", "scan" and "run"
 function keyframes(kind, step, lastStep) {
-  const frames = MOVES[kind].map(([percent, style]) => [[percent + (step * 2) / LOOP], style]);
+  const part = ['pulse', 'scan', 'run'].includes(kind) ? 1 : BEAT / LOOP; // those three come back every beat
+  const frames = MOVES[kind].map(([percent, style]) => [[(percent + (step * 2) / BEAT) * part], style]);
   const [first, end] = [frames[0], frames.at(-1)];
   first[0].unshift(0);
   if (leavesByItself(kind)) end[0].push(100);
   else {
-    const leave = 76 + 14 * (1 - step / (lastStep || 1));
+    const leave = 100 - (10 + (14 * step) / (lastStep || 1)) * part;
     end[0].push(leave);
-    first[0].push(leave + 6, 100);
+    first[0].push(leave + 6 * part, 100);
   }
   const css = frames.map(([percents, style]) => `${percents.map((p) => `${r(p)}%`).join()}{${style}}`).join('');
   return `@keyframes ${kind}${step}{${css}}.${kind}.d${step}{animation-name:${kind}${step}}`;

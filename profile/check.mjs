@@ -37,7 +37,7 @@ await Promise.all(files.map(async (file) => {
   assert.match(svg, /<g class="back">/, `${file} has no circuit board`);
   if (file.startsWith('phone-')) for (const [, size] of svg.matchAll(/font-size="([\d.]+)"/g)) assert.ok(size >= 16, `${file} has text of ${size}, too small on a phone`);
   const loop = Number(/animation:(\d+)s/.exec(svg)?.[1]);
-  assert.ok(loop >= 10 && loop <= 14, `${file} loop is ${loop}s`);
+  assert.ok(loop >= 60 && loop <= 75, `${file} loop is ${loop}s`);
   assert.doesNotMatch(svg, /animation-delay/, `${file} must run on one timeline, or it restarts before it is empty`);
   assert.doesNotMatch(svg, /[{;]opacity:/, `${file} animates opacity, which makes the page stutter: use seeThrough`);
   for (const [, kind, step] of svg.matchAll(/class="(\w+) d(\d+)"/g)) assert.ok(svg.includes(`@keyframes ${kind}${step}{`), `${file} has no ${kind}${step}`);
@@ -53,12 +53,12 @@ await Promise.all(files.map(async (file) => {
   }
 
   const parts = svg.match(/@keyframes (pop|flip|lit|grow|lock|wipe|fade)\d+/g);
-  const times = [...svg.matchAll(/@keyframes (?:pop|flip|lit|grow|lock|wipe|fade)\d+\{0%,[\d.]+%,([\d.]+)%,100%\{fill-opacity:0.*?([\d.]+)%,([\d.]+)%\{fill-opacity:1/g)].map((m) => m.slice(1).map(Number));
+  const times = [...svg.matchAll(/@keyframes (?:pop|flip|lit|grow|lock|wipe|fade)\d+\{0%,[\d.]+%,([\d.]+)%,100%\{fill-opacity:0.*?([\d.]+)%,([\d.]+)%\{fill-opacity:1/g)].map((m) => m.slice(1).map((percent) => (percent / 100) * loop)); // seconds
   assert.equal(times.length, parts.length, `${file} has a part that does not leave`);
   const [gone, built, leave] = [0, 1, 2].map((i) => times.map((t) => t[i]));
-  assert.ok(Math.max(...gone) <= 97, `${file} is not empty before it starts again`);
-  assert.ok(Math.max(...leave) - Math.min(...leave) > 10, `${file} clears all at once`);
-  assert.ok(Math.min(...leave) - Math.max(...built) > 50, `${file} is finished for less than half of its loop`);
+  assert.ok(Math.max(...gone) <= loop - 0.4, `${file} is not empty before it starts again`);
+  assert.ok(Math.max(...leave) - Math.min(...leave) > 1.4, `${file} clears all at once`);
+  assert.ok(Math.min(...leave) - Math.max(...built) > 55, `${file} must stand for about a minute before it clears`);
 }));
 
 const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
