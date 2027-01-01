@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-year.svg" width="100%"><img src="profile/cards/year.svg" width="100%" alt="Last 12 months: 552 contributions (Dec 28, 2025 – Dec 31, 2026), 13 days current streak (Dec 19 – Dec 31), 17 days longest streak (May 5 – May 21). In total: 539 commits, 14 PRs, 1 issues, 2 stars, 9 repos. Languages: TypeScript 57%, CSS 9%, JavaScript 8%, SCSS 8%, Less 7%, HTML 4%, Other 7%"></picture>
+<picture><source media="(max-width: 1011px)" srcset="profile/cards/phone-year.svg" width="100%"><img src="profile/cards/year.svg" width="100%" alt="Last 12 months: 557 contributions (Dec 28, 2025 – Jan 1, 2027), 14 days current streak (Dec 19 – Jan 1), 17 days longest streak (May 5 – May 21). In total: 543 commits, 15 PRs, 1 issues, 2 stars, 9 repos. Languages: TypeScript 58%, CSS 8%, JavaScript 8%, SCSS 8%, Less 7%, HTML 4%, Other 7%"></picture>
 </p>
 
 <p align="center">
